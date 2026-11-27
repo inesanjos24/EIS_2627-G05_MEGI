@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
   <div class="app">
@@ -23,7 +24,8 @@
         <span class="logo-text">Re<span>lay</span></span>
       </a>
       <nav class="side-nav">
-        <a href="admin-panel.html">Pending staff</a>
+        <a href="admin-panel.html">Admin panel</a>
+        <a href="admin-staff.html">Staff</a>
         <a href="admin-dashboard.html" class="active">Operational dashboard</a>
         <a href="admin-profile.html">Profile</a>
       </nav>
@@ -54,7 +56,7 @@
         <!-- Users -->
         <section class="grid-4" aria-label="Users and vehicles">
           <article class="card kpi"><small><span class="dot"></span>Clients</small><p class="value">320</p><p class="sub text-green">+12 this week</p></article>
-          <article class="card kpi"><small><span class="dot"></span>Couriers</small><p class="value">45</p><p class="sub">3 pending Staff validation</p></article>
+          <article class="card kpi"><small><span class="dot"></span>Active couriers</small><p class="value">45</p><p class="sub">+3 pending Staff validation</p></article>
           <article class="card kpi"><small><span class="dot gray"></span>Staff</small><p class="value">8</p><p class="sub">3 pending Admin validation</p></article>
           <article class="card kpi"><small><span class="dot orange"></span>Approved vehicles</small><p class="value">62</p><p class="sub">see document compliance below</p></article>
         </section>
@@ -65,6 +67,14 @@
           <article class="card kpi"><small><span class="dot"></span>Active routes</small><p class="value">12</p><p class="sub">5 consolidated (multi-order)</p></article>
           <article class="card kpi"><small><span class="dot gray"></span>% completed</small><p class="value">92%</p><p class="sub text-green">+2 p.p.</p></article>
           <article class="card kpi"><small><span class="dot gray"></span>% cancelled</small><p class="value">4%</p><p class="sub text-green">−1 p.p.</p></article>
+        </section>
+
+        <!-- Sprint 2 (section 6): revenue, delivery speed and RTO incidents -->
+        <section class="grid-4" aria-label="Revenue and incidents">
+          <article class="card kpi highlight"><small>Revenue this month</small><p class="value" data-revenue-month>€0</p><p class="sub" data-revenue-delta></p></article>
+          <article class="card kpi"><small><span class="dot"></span>Orders in transit</small><p class="value">20</p><p class="sub">8 In Progress • 12 Initiated</p></article>
+          <article class="card kpi"><small><span class="dot gray"></span>Avg. delivery time</small><p class="value">47 min</p><p class="sub">from pickup to e-POD</p></article>
+          <article class="card kpi"><small><span class="dot orange"></span>RTO rate</small><p class="value red">2.1%</p><p class="sub">7 of 334 orders re-weighed into Return to Origin</p></article>
         </section>
 
         <section class="grid-main-side">
@@ -134,6 +144,63 @@
             </table>
           </div>
         </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Revenue by month</h2>
+            <small class="text-muted text-sm" data-revenue-total></small>
+          </div>
+          <!-- bars drawn by admin.js -->
+          <div class="bars bars-money" role="img" data-revenue-chart aria-label="Revenue by month"></div>
+        </section>
+
+        <!-- Sprint 2 (section 6): seed the system from .csv files and export the same data -->
+        <section class="card" id="csv">
+          <h2 class="card-title">Data import / export (CSV)</h2>
+          <p class="card-sub">Export users, vehicles, orders or staff to a .csv file, or import a .csv file to add them. An import is all-or-nothing: if one line has an error, nothing is saved.</p>
+          <div class="csv-grid">
+            <div>
+              <h3>Export</h3>
+              <div class="field">
+                <label class="label" for="csv-export-entity">Data to export</label>
+                <select class="select bg-white" id="csv-export-entity">
+                  <option value="users">Users (clients)</option>
+                  <option value="couriers">Couriers</option>
+                  <option value="staff">Staff</option>
+                  <option value="vehicles">Vehicles</option>
+                  <option value="orders">Orders</option>
+                </select>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-primary" data-csv-export>Download .csv</button>
+              </div>
+              <p class="mt-10 text-sm text-muted" data-csv-export-status aria-live="polite"></p>
+            </div>
+
+            <form id="csv-import-form" method="post" data-keep-values>
+              <h3>Import</h3>
+              <div class="field">
+                <label class="label" for="csv-import-entity">Data to import *</label>
+                <select class="select bg-white" id="csv-import-entity" name="entity" required>
+                  <option value="">Select</option>
+                  <option value="users">Users (clients)</option>
+                  <option value="couriers">Couriers</option>
+                  <option value="staff">Staff</option>
+                  <option value="vehicles">Vehicles</option>
+                  <option value="orders">Orders</option>
+                </select>
+              </div>
+              <label class="dropzone mt-12">
+                <input type="file" id="csv-file" name="file" accept=".csv,text/csv" required>
+                <span class="dz-text"><strong>Choose a .csv file</strong><small>First line = column names • max 2 MB</small></span>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Check and import</button>
+              </div>
+              <div class="csv-preview" data-csv-preview></div>
+            </form>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -141,5 +208,6 @@
   <script src="js/data.js"></script>
   <script src="js/validation.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
 </body>
 </html>

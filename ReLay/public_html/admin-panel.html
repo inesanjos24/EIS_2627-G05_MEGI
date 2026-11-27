@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
   <div class="app">
@@ -23,7 +24,8 @@
         <span class="logo-text">Re<span>lay</span></span>
       </a>
       <nav class="side-nav">
-        <a href="admin-panel.html" class="active">Pending staff</a>
+        <a href="admin-panel.html" class="active">Admin panel</a>
+        <a href="admin-staff.html">Staff</a>
         <a href="admin-dashboard.html">Operational dashboard</a>
         <a href="admin-profile.html">Profile</a>
       </nav>
@@ -45,7 +47,7 @@
       <main class="content">
         <section class="grid-4">
           <article class="card kpi"><small>Pending staff</small><p class="value" data-count="#pending-staff tr[data-pending]">3</p></article>
-          <article class="card kpi"><small>Active staff</small><p class="value">8</p></article>
+          <article class="card kpi"><small>Active staff</small><p class="value">8</p><p class="sub"><a class="link" href="admin-staff.html">Manage staff →</a></p></article>
           <article class="card kpi"><small>Active couriers</small><p class="value">45</p></article>
           <article class="card kpi"><small>Clients</small><p class="value">320</p></article>
         </section>
@@ -70,6 +72,69 @@
           </div>
           <p class="empty-note mt-12" data-pending-empty hidden>No staff accounts waiting for validation.</p>
         </section>
+
+        <!-- Sprint 2 (section 5): the administrator defines the order price
+             through the base fee, the rate per km and the rate per kg. -->
+        <form class="card" id="pricing-form" action="admin-panel.html" method="post" data-keep-values data-success="Pricing updated. New orders and quotes use these rates.">
+          <div class="card-head">
+            <h2 class="card-title">Pricing model</h2>
+            <small class="text-muted text-sm" data-pricing-updated>Last updated 02/11/2026 by Rui Almeida</small>
+          </div>
+          <p class="card-sub">Price = Base fee + (Distance km × Rate per km) + (Chargeable weight kg × Rate per kg). Values must be greater than 0.</p>
+          <div class="pricing-grid">
+            <div>
+              <div class="form-grid cols-3">
+                <div class="field">
+                  <label class="label" for="fee-base">Base fee *</label>
+                  <div class="input-wrap">
+                    <input class="input" id="fee-base" name="fee_base" inputmode="decimal" value="2.50" data-number data-gt="0" data-min="0" data-max="1000" required>
+                    <span class="suffix">€</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="label" for="rate-km">Rate per km *</label>
+                  <div class="input-wrap">
+                    <input class="input" id="rate-km" name="rate_km" inputmode="decimal" value="0.40" data-number data-gt="0" data-min="0" data-max="100" required>
+                    <span class="suffix">€/km</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="label" for="rate-kg">Rate per kg *</label>
+                  <div class="input-wrap">
+                    <input class="input" id="rate-kg" name="rate_kg" inputmode="decimal" value="0.30" data-number data-gt="0" data-min="0" data-max="100" required>
+                    <span class="suffix">€/kg</span>
+                  </div>
+                </div>
+              </div>
+              <p class="formula">Chargeable weight = <code>MAX(actual weight, volume m³ × 200)</code>. Orders already paid keep the price they were charged.</p>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save rates</button>
+                <button type="button" class="btn btn-ghost" data-pricing-reset>Undo changes</button>
+              </div>
+            </div>
+
+            <!-- live preview with an example shipment (spec example: €9.70) -->
+            <div class="price-preview" aria-live="polite">
+              <h3>Price preview</h3>
+              <div class="form-grid cols-3">
+                <div class="field">
+                  <label class="label" for="pv-km">Distance</label>
+                  <div class="input-wrap"><input class="input white" id="pv-km" inputmode="decimal" value="15" aria-describedby="pv-help"><span class="suffix">km</span></div>
+                </div>
+                <div class="field">
+                  <label class="label" for="pv-kg">Weight</label>
+                  <div class="input-wrap"><input class="input white" id="pv-kg" inputmode="decimal" value="3"><span class="suffix">kg</span></div>
+                </div>
+                <div class="field">
+                  <label class="label" for="pv-m3">Volume</label>
+                  <div class="input-wrap"><input class="input white" id="pv-m3" inputmode="decimal" value="0.02"><span class="suffix">m³</span></div>
+                </div>
+              </div>
+              <ul class="price-lines" data-price-lines></ul>
+              <p class="formula" id="pv-help">Try any shipment: the preview isn't saved.</p>
+            </div>
+          </div>
+        </form>
 
         <section class="grid-main-side">
           <section class="card">
