@@ -57,16 +57,17 @@ UPDATE settings
        updated_by = (SELECT id FROM users WHERE role = 'admin' AND name = 'Rui Almeida' LIMIT 1)
  WHERE id = 1 AND updated_at IS NULL;
 
--- Same lines as "Recent activity" on the admin Profile page (Figma)
+-- The four lines of "Recent activity" on the admin Profile page (Figma).
+-- "Today, 10:24" and "Yesterday, 17:02" are relative to the day the
+-- seed runs, so the page looks like the Figma on the day of the demo.
 INSERT INTO admin_activity (id, admin_id, action, target_user_id, target_name, details, created_at)
 SELECT a.id, adm.id, a.action, tgt.id, a.target_name, a.details, a.created_at
   FROM (
-          SELECT 1 AS id, 'staff_validated' AS action, 'Marta Costa' AS target_name, NULL AS details, '2026-09-29 16:40:00' AS created_at
-    UNION ALL SELECT 2, 'profile_updated',   NULL,          'Updated personal information',        '2026-10-03 11:15:00'
-    UNION ALL SELECT 3, 'staff_deactivated', 'Tiago Ramos', NULL,                                  '2026-10-20 09:05:00'
-    UNION ALL SELECT 4, 'pricing_updated',   NULL,          '2.50 € base • 0.40 €/km • 0.30 €/kg', '2026-11-15 10:24:00'
-    UNION ALL SELECT 5, 'staff_rejected',    'Ivo Pires',   'Not a Relay employee',                '2026-12-02 17:02:00'
-    UNION ALL SELECT 6, 'staff_validated',   'Paulo Sousa', NULL,                                  '2026-12-03 10:24:00'
+          SELECT 1 AS id, 'staff_validated' AS action, 'Marta Costa' AS target_name, NULL AS details,
+                 CAST('2026-09-29 16:40:00' AS DATETIME) AS created_at
+    UNION ALL SELECT 2, 'profile_updated', NULL,          'Updated personal information', CAST('2026-10-03 11:15:00' AS DATETIME)
+    UNION ALL SELECT 3, 'staff_rejected',  'Ivo Pires',   'Not a Relay employee',         CURDATE() - INTERVAL 1 DAY + INTERVAL '17:02' HOUR_MINUTE
+    UNION ALL SELECT 4, 'staff_validated', 'Paulo Sousa', NULL,                           CURDATE() + INTERVAL '10:24' HOUR_MINUTE
        ) AS a
   LEFT JOIN users adm ON adm.role = 'admin' AND adm.name = 'Rui Almeida'
   LEFT JOIN users tgt ON tgt.role = 'staff' AND tgt.name = a.target_name
