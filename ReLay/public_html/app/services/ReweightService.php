@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/PricingService.php';
 
+/** The user may not do this to this order (HTTP 403). */
+class ReweightForbiddenException extends RuntimeException
+{
+}
+
 /**
  * ReweightService — WP4 Re-weighting → Return to Origin (RTO).
  *
@@ -11,21 +16,24 @@ require_once __DIR__ . '/PricingService.php';
  *   2. the client owes the difference in price PLUS the distance
  *      origin → destination (the trip back), at the order's rate per km;
  *   3. the order goes to `rto_hold` and the courier must stop.
- * After the client pays, release() lets the order continue or return.
+ * After the client pays, release() lets the order go on: delivered
+ * ('deliver') or taken back to the origin ('return').
  *
  * In 01_schema.sql the result is kept in the order itself
  * (actual_weight_kg, reweighed_at, rto_reason, rto_amount_due,
- * rto_outcome 'deliver' | 'return') and the charge in payments
- * (type 'rto_fee').
+ * rto_outcome) and the charge in payments (type 'rto_fee').
+ * The SQL is in ReweightDAO.
  *
- * This file holds the rules that need no database (assess()). The
- * parts that save to the database — submit() and release() — come
- * with ReweightDAO.
+ * Exceptions → HTTP: InvalidArgumentException / DomainException 422,
+ * OutOfBoundsException 404, ReweightForbiddenException 403.
  */
 class ReweightService
 {
     /** Order statuses in which the courier can re-weigh (spec, WP4). */
     public const ALLOWED_STATUSES = ['initiated', 'in_progress'];
+
+    /** What the client can choose after paying. */
+    public const OUTCOMES = ['deliver', 'return'];
 
     /** Same upper limit as the heaviest vehicle type (truck). */
     public const MAX_WEIGHT_KG = 3500;
@@ -55,7 +63,7 @@ class ReweightService
     }
 
     /**
-     * Decides what happens to an order after it is weighed.
+     * Decides what happens to an order after it is weighed (no database).
      *
      * @param array $order row of orders: status, declared_weight_kg, volume_m3, distance_km
      *                     and, when present, fee_base, rate_km, rate_kg, price_total
@@ -69,15 +77,133 @@ class ReweightService
      */
     public static function assess(array $order, float $actualKg, ?Settings $rates = null): array
     {
-        $status = (string) ($order['status'] ?? '');
-        if (!self::canReweigh($status)) {
+        if (!self::canReweigh((string) ($order['status'] ?? ''))) {
             throw new DomainException('The weight can only be checked while the order is Initiated or In Progress.');
         }
         $error = self::validateActualWeight($actualKg);
         if ($error !== null) {
             throw new InvalidArgumentException($error);
         }
+        return self::calculate($order, $actualKg, $rates);
+    }
 
+    /**
+     * Courier: saves the measured weight of an order.
+     * Heavier → order in rto_hold, rto_fee payment pending, client alerted.
+     *
+     * @param array $courier Auth::user() of the courier (id, role)
+     * @return array state() of the order after the change
+     */
+    public static function submit(int $orderId, $actualKg, array $courier, ?ReweightDAO $dao = null): array
+    {
+        $dao = $dao ?? self::dao();
+
+        $error = self::validateActualWeight($actualKg);
+        if ($error !== null) {
+            throw new InvalidArgumentException($error);
+        }
+        $kg = PricingService::toNumber($actualKg);
+
+        $order = self::order($dao, $orderId);
+        if (($courier['role'] ?? '') !== 'courier' || (int) $order['courier_id'] !== (int) ($courier['id'] ?? 0)) {
+            throw new ReweightForbiddenException('Only the courier assigned to this order can weigh it.');
+        }
+        if ($order['reweighed_at'] !== null) {
+            throw new DomainException('This parcel was already weighed.');
+        }
+
+        $result = self::assess($order, $kg);
+        $saved = $result['rto']
+            ? $dao->saveRto($orderId, (int) $order['client_id'], $kg, $result['reason'], $result['amount_due']) !== null
+            : $dao->saveConfirmed($orderId, $kg);
+        if (!$saved) {
+            throw new DomainException('The order changed in the meantime. Reload the page and try again.');
+        }
+        return self::state($orderId, $courier, $dao);
+    }
+
+    /**
+     * After the rto_fee payment succeeded: the order leaves rto_hold.
+     * Called by the client (or an admin) with their choice, or by
+     * PaymentService when the payment is confirmed ($user = null).
+     *
+     * @param string $outcome 'deliver' (go on to the destination) or 'return' (back to the origin)
+     */
+    public static function release(int $orderId, string $outcome = 'deliver', ?array $user = null,
+                                   ?ReweightDAO $dao = null): array
+    {
+        $dao = $dao ?? self::dao();
+        if (!in_array($outcome, self::OUTCOMES, true)) {
+            throw new InvalidArgumentException('Choose deliver or return.');
+        }
+        $order = self::order($dao, $orderId);
+        if ($user !== null) {
+            $role = $user['role'] ?? '';
+            $owner = $role === 'client' && (int) $order['client_id'] === (int) ($user['id'] ?? 0);
+            if (!$owner && $role !== 'admin') {
+                throw new ReweightForbiddenException('Only the client of this order can choose what happens to it.');
+            }
+        }
+        if ($order['status'] !== 'rto_hold') {
+            throw new DomainException('This order is not on hold.');
+        }
+        $payment = $dao->findRtoPayment($orderId);
+        if ($payment === null || $payment['status'] !== 'succeeded') {
+            throw new DomainException('The extra amount has not been paid yet.');
+        }
+        if (!$dao->release($orderId, $outcome)) {
+            throw new DomainException('The order changed in the meantime. Reload the page and try again.');
+        }
+        return self::state($orderId, $user, $dao);
+    }
+
+    /**
+     * What the courier / client / staff see about the weight check of
+     * one order. $user null = internal call (no access check).
+     */
+    public static function state(int $orderId, ?array $user = null, ?ReweightDAO $dao = null): array
+    {
+        $dao = $dao ?? self::dao();
+        $order = self::order($dao, $orderId);
+
+        if ($user !== null) {
+            $role = $user['role'] ?? '';
+            $id = (int) ($user['id'] ?? 0);
+            $allowed = in_array($role, ['admin', 'staff'], true)
+                || ($role === 'client' && (int) $order['client_id'] === $id)
+                || ($role === 'courier' && (int) $order['courier_id'] === $id);
+            if (!$allowed) {
+                throw new ReweightForbiddenException('You can only see your own orders.');
+            }
+        }
+
+        $checked = $order['actual_weight_kg'] !== null;
+        $payment = $dao->findRtoPayment($orderId);
+        return [
+            'order_id'           => (int) $order['id'],
+            'status'             => $order['status'],
+            'can_reweigh'        => !$checked && self::canReweigh($order['status']),
+            'declared_weight_kg' => (float) $order['declared_weight_kg'],
+            'actual_weight_kg'   => $checked ? (float) $order['actual_weight_kg'] : null,
+            'reweighed_at'       => $order['reweighed_at'] !== null ? str_replace(' ', 'T', $order['reweighed_at']) : null,
+            'rto'                => $order['rto_amount_due'] !== null,
+            'rto_reason'         => $order['rto_reason'],
+            'amount_due'         => $order['rto_amount_due'] !== null ? (float) $order['rto_amount_due'] : null,
+            'rto_outcome'        => $order['rto_outcome'],
+            // price lines, recalculated from the order (same rates, same result)
+            'breakdown'          => $checked ? self::calculate($order, (float) $order['actual_weight_kg']) : null,
+            'payment'            => $payment === null ? null : [
+                'id'          => (int) $payment['id'],
+                'status'      => $payment['status'],
+                'amount'      => (float) $payment['amount'],
+                'payment_url' => $payment['payment_url'],
+            ],
+        ];
+    }
+
+    /** The maths of assess(), without the status check. */
+    private static function calculate(array $order, float $actualKg, ?Settings $rates = null): array
+    {
         $declared = (float) $order['declared_weight_kg'];
         $m3 = (float) ($order['volume_m3'] ?? 0);
         $km = (float) ($order['distance_km'] ?? 0);
@@ -117,6 +243,7 @@ class ReweightService
             'new_price'          => $after['total'],
             'price_difference'   => round($priceDifference, 2),
             'return_distance_km' => round($km, 2),
+            'rate_km'            => $rates->rateKm,
             'return_fee'         => round($returnFee, 2),
             'amount_due'         => round($priceDifference + $returnFee, 2),
             'reason'             => sprintf(
@@ -125,6 +252,21 @@ class ReweightService
                 self::kg($declared)
             ),
         ];
+    }
+
+    private static function order(ReweightDAO $dao, int $orderId): array
+    {
+        $order = $dao->findOrder($orderId);
+        if ($order === null) {
+            throw new OutOfBoundsException('Order not found.');
+        }
+        return $order;
+    }
+
+    private static function dao(): ReweightDAO
+    {
+        require_once __DIR__ . '/../dal/ReweightDAO.php';
+        return new ReweightDAO();
     }
 
     /** The rates copied into the order when it was created (01_schema.sql). */
