@@ -125,9 +125,9 @@
     { name: "Rui Costa",   email: "rui.costa@mail.pt",   phone: "+351 916 000 555", nif: "209 000 555", status: "active", created: "07/11/2026" }
   ];
   var SAMPLE_VEHICLES = [
-    { plate: "45-ZZ-11", type: "Moto", kg: 30,  m3: 0.1, courier: "joao.silva@mail.pt",  insurance: "2027-03-10", inspection: "2027-01-22", created: "03/02/2026" },
-    { plate: "77-AB-90", type: "Van",  kg: 800, m3: 6,   courier: "marta.lopes@mail.pt", insurance: "2027-05-02", inspection: "2026-12-15", created: "25/04/2026" },
-    { plate: "12-QR-34", type: "Van",  kg: 700, m3: 3.8, courier: "rui.costa@mail.pt",   insurance: "2027-08-19", inspection: "2027-06-30", created: "10/11/2026" }
+    { plate: "45-ZZ-11", type: "Moto", model: "Honda PCX 125", kg: 30,  m3: 0.1, courier: "joao.silva@mail.pt",  insurance: "2027-03-10", inspection: "2027-01-22", created: "03/02/2026" },
+    { plate: "77-AB-90", type: "Van",  model: "Renault Kangoo", kg: 800, m3: 6,   courier: "marta.lopes@mail.pt", insurance: "2027-05-02", inspection: "2026-12-15", created: "25/04/2026" },
+    { plate: "12-QR-34", type: "Van",  model: "Citroën Berlingo", kg: 700, m3: 3.8, courier: "rui.costa@mail.pt",   insurance: "2027-08-19", inspection: "2027-06-30", created: "10/11/2026" }
   ];
   var SAMPLE_ORDERS = [
     { id: 1042, client: "ana.martins@mail.pt", status: "in_progress", o: [41.1780, -8.5980], d: [41.1496, -8.6110], kg: 4.5, m3: 0.03, price: 10.3, created: "27/11/2026" },
@@ -530,8 +530,8 @@
         rows: function () { return SAMPLE_COURIERS.map(function (c) { return { created: c.created, cells: [c.name, c.email, c.phone, c.nif, c.status] }; }); }
       },
       vehicles: {
-        head: ["plate", "vehicle_type", "max_weight_kg", "max_vol_m3", "courier_email", "insurance_expiry", "inspection_expiry", "created_at"],
-        rows: function () { return SAMPLE_VEHICLES.map(function (v) { return { created: v.created, cells: [v.plate, v.type, v.kg, v.m3, v.courier, v.insurance, v.inspection] }; }); }
+        head: ["plate", "vehicle_type", "model", "max_weight_kg", "max_vol_m3", "courier_email", "insurance_expiry", "inspection_expiry", "created_at"],
+        rows: function () { return SAMPLE_VEHICLES.map(function (v) { return { created: v.created, cells: [v.plate, v.type, v.model, v.kg, v.m3, v.courier, v.insurance, v.inspection] }; }); }
       },
       orders: {
         head: ["id", "client_email", "status", "origin_lat", "origin_lng", "destination_lat", "destination_lng", "weight_kg", "volume_m3", "price_eur", "created_at"],
@@ -550,9 +550,31 @@
       return [];
     });
 
+    var exportStatus = $("[data-export-status]");
+    function exportDone(name, count) {
+      exportStatus.classList.remove("text-red");
+      exportStatus.textContent = "✓ " + name + " — " + count + " row" + (count === 1 ? "" : "s") +
+        (from.value || to.value ? " created in the chosen dates" : "") + ". Passwords are never exported.";
+    }
+
     exportForm.addEventListener("relay:valid", function (e) {
       e.detail.message = null;
       var entity = $("#export-entity").value;
+      if (USE_API) {
+        // CsvService reads the rows; the file is written here
+        var submit = $('[type="submit"]', exportForm);
+        submit.disabled = true;
+        exportStatus.textContent = "Preparing the file…";
+        api("get", "api/csv.php?entity=" + encodeURIComponent(entity) + "&from=" + encodeURIComponent(from.value) +
+            "&to=" + encodeURIComponent(to.value)).then(function (d) {
+          download(d.filename, [d.head].concat(d.rows));
+          exportDone(d.filename, d.count);
+        }).catch(function (err) {
+          exportStatus.classList.add("text-red");
+          exportStatus.textContent = "✕ " + err.message;
+        }).then(function () { submit.disabled = false; });
+        return;
+      }
       var spec = EXPORT[entity];
       var rows = spec.rows().filter(function (r) {
         var d = isoDate(parsePt(r.created));
@@ -560,8 +582,7 @@
       });
       var name = "relay-" + entity + "-" + isoDate(new Date()) + ".csv";
       download(name, [spec.head].concat(rows.map(function (r) { return r.cells.concat([isoDate(parsePt(r.created))]); })));
-      $("[data-export-status]").textContent = "✓ " + name + " — " + rows.length + " row" + (rows.length === 1 ? "" : "s") +
-        (from.value || to.value ? " created in the chosen dates" : "") + ". Passwords are never exported.";
+      exportDone(name, rows.length);
     });
 
     /* ----- Import ----- */
@@ -569,7 +590,7 @@
       users:    { label: "Users",    head: ["name", "email", "phone", "nif", "password"] },
       staff:    { label: "Staff",    head: ["name", "email", "phone", "nif", "password"] },
       couriers: { label: "Couriers", head: ["name", "email", "phone", "nif", "password"] },
-      vehicles: { label: "Vehicles", head: ["plate", "vehicle_type", "max_weight_kg", "max_vol_m3", "courier_email", "insurance_expiry", "inspection_expiry"] },
+      vehicles: { label: "Vehicles", head: ["plate", "vehicle_type", "model", "max_weight_kg", "max_vol_m3", "courier_email", "insurance_expiry", "inspection_expiry"] },
       orders:   { label: "Orders",   head: ["client_email", "origin_lat", "origin_lng", "destination_lat", "destination_lng", "weight_kg", "volume_m3"] }
     };
 
@@ -655,12 +676,13 @@
         if (!/^[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}$/.test(plate)) { return "license plate " + (plate || "(empty)") + " is not valid (e.g. 12-AB-34)"; }
         if (seen.plates[plate.toLowerCase()]) { return "license plate " + plate + " already exists"; }
         if (!TYPE_LIMITS[type]) { return "vehicle type \"" + type + "\" doesn't exist (Bike, Moto, Van or Truck)"; }
+        if (!r.model.trim()) { return "model is empty or longer than 60 characters"; }
         if (isNaN(kg) || kg <= 0) { return "max weight must be a number greater than 0"; }
         if (kg > TYPE_LIMITS[type]) { return "max weight " + kg + " kg is above the " + type + " limit (" + TYPE_LIMITS[type] + " kg)"; }
         if (isNaN(m3) || m3 <= 0) { return "max volume must be a number greater than 0"; }
         if (!seen.couriers[r.courier_email.trim().toLowerCase()]) { return "courier email not found"; }
         if (!/^\d{4}-\d{2}-\d{2}$/.test(r.insurance_expiry.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(r.inspection_expiry.trim())) {
-          return "expiry dates must be in the format YYYY-MM-DD";
+          return "expiry dates must be valid dates (YYYY-MM-DD)";
         }
         seen.plates[plate.toLowerCase()] = true;
         return null;
@@ -685,17 +707,49 @@
       return null;
     }
 
+    function showResult(ok, errors) {
+      var shown = errors.slice(0, 8);
+      result.innerHTML = '<p class="summary">' +
+        (ok ? '<span class="text-green">✓ ' + ok + " row" + (ok === 1 ? "" : "s") + " imported</span>" : '<span class="text-red">✕ Nothing imported</span>') +
+        (errors.length ? '<span class="text-red">✕ ' + errors.length + " row" + (errors.length === 1 ? "" : "s") + " with errors</span>" : "") +
+        "</p>" +
+        (shown.length ? "<ul>" + shown.map(function (m) { return "<li>" + escapeHtml(m) + "</li>"; }).join("") +
+          (errors.length > shown.length ? "<li>…and " + (errors.length - shown.length) + " more</li>" : "") + "</ul>" : "");
+      result.hidden = false;
+    }
+    function showFailure(message) {
+      result.innerHTML = '<p class="summary text-red">✕ Nothing imported</p><ul><li>' + escapeHtml(message) + "</li></ul>";
+      result.hidden = false;
+    }
+
     importForm.addEventListener("relay:valid", function (e) {
       e.detail.message = null;
       if (!parsed) { return; }   // the file is still being read
       var entity = entitySel.value;
+
+      if (USE_API) {
+        // the server checks every row against the database and saves
+        // the valid ones in one transaction (CsvService)
+        var rows = parsed.rows.map(function (cells) {
+          var r = {};
+          parsed.header.forEach(function (h, k) { r[h] = cells[k] == null ? "" : String(cells[k]); });
+          return r;
+        });
+        var submit = $('[type="submit"]', importForm);
+        submit.disabled = true;
+        result.hidden = true;
+        api("post", "api/csv.php", { entity: entity, rows: rows }).then(function (d) {
+          showResult(d.imported, d.errors.map(function (x) { return "Row " + x.row + " — " + x.message; }));
+        }).catch(function (err) { showFailure(err.message); })
+          .then(function () { submit.disabled = false; });
+        return;
+      }
+
       var expected = IMPORT[entity].head;
       var missing = expected.filter(function (c) { return parsed.header.indexOf(c) === -1; });
 
       if (missing.length || !parsed.rows.length) {
-        result.innerHTML = '<p class="summary text-red">✕ Nothing imported</p><ul><li>' +
-          (missing.length ? "Missing columns: " + escapeHtml(missing.join(", ")) + ". Use the template." : "The file has no data rows.") + "</li></ul>";
-        result.hidden = false;
+        showFailure(missing.length ? "Missing columns: " + missing.join(", ") + ". Use the template." : "The file has no data rows.");
         return;
       }
 
@@ -715,15 +769,7 @@
           : checkRow(entity, r, seen);
         if (problem) { errors.push("Row " + (i + 2) + " — " + problem); } else { ok += 1; }
       });
-
-      var shown = errors.slice(0, 8);
-      result.innerHTML = '<p class="summary">' +
-        (ok ? '<span class="text-green">✓ ' + ok + " row" + (ok === 1 ? "" : "s") + " imported</span>" : '<span class="text-red">✕ Nothing imported</span>') +
-        (errors.length ? '<span class="text-red">✕ ' + errors.length + " row" + (errors.length === 1 ? "" : "s") + " with errors</span>" : "") +
-        "</p>" +
-        (shown.length ? "<ul>" + shown.map(function (m) { return "<li>" + escapeHtml(m) + "</li>"; }).join("") +
-          (errors.length > shown.length ? "<li>…and " + (errors.length - shown.length) + " more</li>" : "") + "</ul>" : "");
-      result.hidden = false;
+      showResult(ok, errors);
     });
   })();
 
