@@ -62,32 +62,33 @@
 
         <!-- Users and vehicles -->
         <section class="grid-4" aria-label="Users and vehicles">
-          <article class="card kpi"><small><span class="dot"></span>Clients</small><p class="value">320</p><p class="sub text-green">+12 this week</p></article>
-          <article class="card kpi"><small><span class="dot"></span>Couriers</small><p class="value">45</p><p class="sub text-green">+3 this week</p></article>
-          <article class="card kpi"><small><span class="dot gray"></span>Staff</small><p class="value">6</p><p class="sub text-green">3 pending</p></article>
-          <article class="card kpi"><small><span class="dot orange"></span>Approved vehicles</small><p class="value">62</p><p class="sub text-green">4 with expiring docs</p></article>
+          <article class="card kpi"><small><span class="dot"></span>Clients</small><p class="value" data-dash="clients">320</p><p class="sub text-green" data-dash="clients-sub">+12 this week</p></article>
+          <article class="card kpi"><small><span class="dot"></span>Couriers</small><p class="value" data-dash="couriers">45</p><p class="sub text-green" data-dash="couriers-sub">+3 this week</p></article>
+          <article class="card kpi"><small><span class="dot gray"></span>Staff</small><p class="value" data-dash="staff">6</p><p class="sub text-green" data-dash="staff-sub">3 pending</p></article>
+          <article class="card kpi"><small><span class="dot orange"></span>Approved vehicles</small><p class="value" data-dash="vehicles">62</p><p class="sub text-green" data-dash="vehicles-sub">4 with expiring docs</p></article>
         </section>
 
         <!-- Orders and routes -->
         <section class="grid-4" aria-label="Orders and routes">
-          <article class="card kpi"><small><span class="dot"></span>Orders today</small><p class="value">58</p><p class="sub text-green">+8% vs yesterday</p></article>
-          <article class="card kpi"><small><span class="dot"></span>Active routes</small><p class="value">12</p><p class="sub text-green">5 consolidated</p></article>
-          <article class="card kpi"><small><span class="dot gray"></span>% completed</small><p class="value">92%</p><p class="sub text-green">+2 p.p.</p></article>
-          <article class="card kpi"><small><span class="dot gray"></span>% cancelled</small><p class="value">4%</p><p class="sub text-green">−1 p.p.</p></article>
+          <article class="card kpi"><small><span class="dot"></span>Orders today</small><p class="value" data-dash="orders-today">58</p><p class="sub text-green" data-dash="orders-today-sub">+8% vs yesterday</p></article>
+          <article class="card kpi"><small><span class="dot"></span>Active routes</small><p class="value" data-dash="routes">12</p><p class="sub text-green" data-dash="routes-sub">5 consolidated</p></article>
+          <article class="card kpi"><small><span class="dot gray"></span>% completed</small><p class="value" data-dash="completed">92%</p><p class="sub text-green" data-dash="completed-sub">+2 p.p.</p></article>
+          <article class="card kpi"><small><span class="dot gray"></span>% cancelled</small><p class="value" data-dash="cancelled">4%</p><p class="sub text-green" data-dash="cancelled-sub">−1 p.p.</p></article>
         </section>
 
         <section class="grid-main-side">
           <section class="card">
             <h2 class="card-title" data-chart-title>Deliveries per day</h2>
-            <!-- bars drawn by app.js from js/data.js; the period selector changes the series -->
+            <!-- bars drawn by app.js from js/data.js; with the API admin.js redraws them
+                 from api/admin-stats.php. The period selector changes the series. -->
             <div class="bars" role="img" data-chart="deliveries" aria-label="Deliveries chart"></div>
           </section>
 
           <section class="card">
             <h2 class="card-title">Orders by status</h2>
             <div class="donut-wrap">
-              <div class="donut donut-orders" role="img" aria-label="Completed 58%, In Progress 18%, Initiated 10%, Pending 8%, Cancelled 6%"></div>
-              <ul class="donut-legend">
+              <div class="donut donut-orders" data-orders-donut role="img" aria-label="Completed 58%, In Progress 18%, Initiated 10%, Pending 8%, Cancelled 6%"></div>
+              <ul class="donut-legend" data-orders-legend>
                 <li><span class="legend-dot green"></span>Completed &nbsp;58%</li>
                 <li><span class="legend-dot blue"></span>In Progress &nbsp;18%</li>
                 <li><span class="legend-dot blue-light"></span>Initiated &nbsp;10%</li>
@@ -101,7 +102,7 @@
         <section class="grid-side-main">
           <section class="card">
             <h2 class="card-title">Vehicles by type</h2>
-            <ul class="hbars">
+            <ul class="hbars" data-vehicle-types>
               <li>Bike<span class="track"><span class="fill" data-pct="30"></span>8</span></li>
               <li>Moto<span class="track"><span class="fill" data-pct="67"></span>18</span></li>
               <li>Van<span class="track"><span class="fill" data-pct="100"></span>27</span></li>
@@ -114,7 +115,7 @@
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th>Courier</th><th>Deliveries</th><th>% on time</th></tr></thead>
-                <tbody>
+                <tbody data-top-couriers>
                   <tr><td>João Silva</td><td>128</td><td>97%</td></tr>
                   <tr><td>Marta Lopes</td><td>112</td><td>95%</td></tr>
                   <tr><td>Rui Costa</td><td>98</td><td>93%</td></tr>

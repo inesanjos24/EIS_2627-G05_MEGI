@@ -784,8 +784,181 @@
       drawChart(f.chart);
     }
 
+    // with the API, section 5 below fills the page from api/admin-stats.php
+    if (USE_API) { return; }
     periodSel.addEventListener("change", render);
     render();
+  })();
+
+  /* ---------------------------------------------------------
+     5. Indicators from api/admin-stats.php (StatsService)
+     Only with js/api.js; without it the numbers written in the HTML
+     and the samples above stay.
+     --------------------------------------------------------- */
+  // [css colour, legend-dot class] in the order of the legend (Figma)
+  var ORDER_COLORS = [["var(--green)", "green"], ["var(--blue)", "blue"], ["var(--blue-light)", "blue-light"],
+                      ["#f59e0b", "amber"], ["var(--red)", "red"]];
+  var REVENUE_COLORS = [["var(--green)", "green"], ["var(--blue)", "blue"], ["var(--blue-light)", "blue-light"],
+                        ["var(--red)", "red"]];
+
+  function pctText(n) { return Math.round(n) + "%"; }
+
+  // sub-line with a sign and a colour: good news green, bad news red
+  function setSub(el, text, change, higherIsGood) {
+    if (!el) { return; }
+    el.textContent = text;
+    el.classList.remove("text-green", "text-red", "text-muted");
+    el.classList.add(change === 0 ? "text-muted" : ((change > 0) === higherIsGood ? "text-green" : "text-red"));
+  }
+  function signed(n, decimals) {
+    var v = Number(n.toFixed(decimals));
+    return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(decimals);
+  }
+
+  function barChart(box, labels, values, highlight, ariaTitle, format) {
+    var max = Math.max.apply(null, values.concat([1]));
+    box.innerHTML = values.map(function (value, i) {
+      return '<div class="bar"><span class="num">' + (format ? format(value) : value) + '</span><span class="fill' +
+        (i === highlight ? " orange" : "") + '" data-h="' + (value / max * 100) + '"></span><span class="day">' +
+        escapeHtml(labels[i]) + "</span></div>";
+    }).join("");
+    $all(".fill", box).forEach(function (f) { f.style.height = f.getAttribute("data-h") + "%"; });
+    box.setAttribute("aria-label", ariaTitle + ": " + labels.map(function (l, i) {
+      return l + " " + (format ? format(values[i]) : values[i]);
+    }).join(", "));
+  }
+
+  // conic-gradient from a list of percentages, in the colours of the legend
+  function donut(el, legend, items, names, colors) {
+    var at = 0;
+    var stops = items.map(function (it, i) {
+      var start = at;
+      at += it.pct;
+      return colors[i][0] + " " + start + "% " + (i === items.length - 1 ? 100 : at) + "%";
+    });
+    el.style.background = at > 0 ? "conic-gradient(" + stops.join(", ") + ")" : "var(--gray-200, #e5e7eb)";
+    el.setAttribute("aria-label", items.map(function (it, i) { return names[i] + " " + pctText(it.pct); }).join(", "));
+    legend.innerHTML = items.map(function (it, i) {
+      return '<li><span class="legend-dot ' + colors[i][1] + '"></span>' + names[i] + " &nbsp;" + pctText(it.pct) + "</li>";
+    }).join("");
+  }
+
+  // Operational dashboard
+  (function () {
+    var period = $("#period");
+    if (!USE_API || !period || !$("[data-dash]")) { return; }
+
+    function dash(key) { return $('[data-dash="' + key + '"]'); }
+    function setValue(key, text) { var el = dash(key); if (el) { el.textContent = text; } }
+
+    function render(d) {
+      var u = d.users, v = d.vehicles, o = d.orders;
+      setValue("clients", u.clients);
+      setSub(dash("clients-sub"), "+" + u.clients_new + " this week", u.clients_new, true);
+      setValue("couriers", u.couriers);
+      setSub(dash("couriers-sub"), "+" + u.couriers_new + " this week", u.couriers_new, true);
+      setValue("staff", u.staff);
+      // counts, not changes: green as in the Figma
+      setSub(dash("staff-sub"), u.staff_pending + " pending", 1, true);
+      setValue("vehicles", v.approved);
+      setSub(dash("vehicles-sub"), v.expiring + " with expiring docs", 1, true);
+
+      setValue("orders-today", o.today);
+      var change = o.yesterday ? (o.today - o.yesterday) / o.yesterday * 100 : (o.today ? 100 : 0);
+      setSub(dash("orders-today-sub"), (o.yesterday ? signed(change, 0) + "%" : signed(o.today, 0)) + " vs yesterday", change, true);
+      setValue("routes", d.routes.active);
+      setSub(dash("routes-sub"), d.routes.consolidated + " consolidated", 1, true);
+      setValue("completed", Math.round(o.completed_pct) + "%");
+      var dc = o.completed_pct - o.completed_pct_before;
+      setSub(dash("completed-sub"), signed(dc, 0) + " p.p.", Math.round(dc), true);
+      setValue("cancelled", Math.round(o.cancelled_pct) + "%");
+      var dx = o.cancelled_pct - o.cancelled_pct_before;
+      setSub(dash("cancelled-sub"), signed(dx, 0) + " p.p.", Math.round(dx), false);
+
+      var chart = $('[data-chart="deliveries"]');
+      if (chart) {
+        var vals = d.deliveries.values;
+        barChart(chart, d.deliveries.labels, vals, vals.indexOf(Math.max.apply(null, vals)), d.deliveries.title);
+        var title = $("[data-chart-title]");
+        if (title) { title.textContent = d.deliveries.title; }
+      }
+
+      var donutEl = $("[data-orders-donut]");
+      if (donutEl) {
+        donut(donutEl, $("[data-orders-legend]"), o.by_status, ["Completed", "In Progress", "Initiated", "Pending", "Cancelled"], ORDER_COLORS);
+      }
+
+      var types = $("[data-vehicle-types]");
+      if (types) {
+        var most = Math.max.apply(null, v.by_type.map(function (t) { return t.total; }).concat([1]));
+        types.innerHTML = v.by_type.map(function (t) {
+          return "<li>" + escapeHtml(t.type) + '<span class="track"><span class="fill" style="width:' +
+            (t.total / most * 100) + '%"></span>' + t.total + "</span></li>";
+        }).join("");
+      }
+
+      var top = $("[data-top-couriers]");
+      if (top) {
+        top.innerHTML = d.top_couriers.map(function (c) {
+          return "<tr><td>" + escapeHtml(c.name) + "</td><td>" + c.deliveries + "</td><td>" + Math.round(c.on_time_pct) + "%</td></tr>";
+        }).join("") || '<tr><td colspan="3" class="text-muted">No deliveries this month yet.</td></tr>';
+      }
+    }
+
+    function load() {
+      api("get", "api/admin-stats.php?view=dashboard&period=" + encodeURIComponent(period.value)).then(render)
+        .catch(function () {
+          var label = $("[data-period-label]");
+          if (label) { label.textContent = "Could not load the indicators. The numbers shown are examples."; }
+        });
+    }
+    // registered after app.js, so this drawing replaces the sample chart
+    period.addEventListener("change", load);
+    load();
+  })();
+
+  // Finance
+  (function () {
+    var periodSel = $("#finance-period");
+    var chart = $("[data-revenue-chart]");
+    if (!USE_API || !periodSel || !chart) { return; }
+
+    function set(key, text) { var el = $('[data-fin="' + key + '"]'); if (el) { el.textContent = text; } }
+    function sub(key) { return $('[data-fin="' + key + '"]'); }
+
+    function render(f) {
+      var p = f.period;
+      $("[data-finance-label]").textContent = "Overview • " + p.label;
+      set("revenue-label", { month: "Revenue this month", quarter: "Revenue (3 months)", year: "Revenue this year" }[p.code]);
+      set("revenue", money(f.revenue, 0));
+      var rc = f.revenue_before ? (f.revenue - f.revenue_before) / f.revenue_before * 100 : 0;
+      setSub(sub("revenue-delta"), (f.revenue_before ? signed(rc, 0) + "%" : "—") + " vs " + p.compare_label, Math.round(rc), true);
+      set("avg", money(f.avg_price, 2));
+      var ac = f.avg_price - f.avg_price_before;
+      setSub(sub("avg-delta"), signed(ac, 2) + " € vs " + p.compare_label, Number(ac.toFixed(2)), true);
+      set("paid", String(f.paid_orders));
+      set("awaiting", f.awaiting_payment + " awaiting payment");
+      set("rto", money(f.rto_fees, 0));
+      set("rto-orders", f.rto_orders + (f.rto_orders === 1 ? " order" : " orders") + " re-weighed");
+
+      var vals = f.per_month.values;
+      barChart(chart, f.per_month.labels, vals, vals.length - 1, "Revenue per month",
+        function (n) { return Math.round(n).toLocaleString("pt-PT").replace(/\s/g, " "); });
+
+      var donutEl = $("[data-revenue-donut]");
+      if (donutEl) {
+        donut(donutEl, $("[data-revenue-legend]"), f.components, ["Base fee", "Distance", "Weight", "RTO fees"], REVENUE_COLORS);
+      }
+    }
+
+    function load() {
+      api("get", "api/admin-stats.php?view=finance&period=" + encodeURIComponent(periodSel.value)).then(render)
+        .catch(function () {
+          $("[data-finance-label]").textContent = "Could not load the indicators. The numbers shown are examples.";
+        });
+    }
+    periodSel.addEventListener("change", load);
+    load();
   })();
 
   // Pricing: the example line follows the rates being typed.

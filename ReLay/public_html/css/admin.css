@@ -12,6 +12,7 @@
 .text-amber { color: var(--amber); }
 .kpi .sub.text-amber { color: var(--amber); }
 .kpi .sub.text-orange { color: var(--orange); }
+.kpi .sub.text-red { color: var(--red); }
 .items-center { align-items: center; }
 .legend-dot.amber { background: #f59e0b; }
 /* blue KPI card: same size as the others (style.css gives .card.highlight a 3px ring) */
