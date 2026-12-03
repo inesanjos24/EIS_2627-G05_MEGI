@@ -112,7 +112,7 @@
     { id: 4, name: "Marta Costa",   email: "marta.costa@relay.pt",   phone: "+351 915 678 903", nif: "267 890 123", since: "05/02/2026", status: "active" },
     { id: 5, name: "Paulo Sousa",   email: "paulo.sousa@relay.pt",   phone: "+351 916 789 014", nif: "278 901 234", since: "10/10/2026", status: "active" },
     { id: 6, name: "Sara Matos",    email: "sara.matos@relay.pt",    phone: "+351 917 890 125", nif: "289 012 345", since: "09/09/2026", status: "active" },
-    { id: 7, name: "Tiago Ramos",   email: "tiago.ramos@relay.pt",   phone: "+351 918 901 236", nif: "201 234 567", since: "02/05/2026", status: "deactivated" }
+    { id: 7, name: "Tiago Ramos",   email: "tiago.ramos@relay.pt",   phone: "+351 918 901 236", nif: "201 234 567", since: "02/05/2026", status: "inactive" }
   ];
 
   var SAMPLE_USERS = [
@@ -139,78 +139,200 @@
   var TYPE_LIMITS = { Bike: 15, Moto: 30, Van: 800, Truck: 3500 };
 
   /* ---------------------------------------------------------
-     1. Staff pending validation (Staff management + Profile)
+     1 + 2. Staff management (and the pending list on Profile)
+     With js/api.js: api/staff-validation.php (StaffValidationService).
+     Without it: SAMPLE_STAFF and the rows written in the HTML, and the
+     Validate / Reject buttons are handled by app.js (section 12).
+     users.status 'inactive' is shown as "Deactivated".
      --------------------------------------------------------- */
+  var USE_API = !!window.RelayAPI;
+  var STAFF_URL = "api/staff-validation.php";
   var validations = $("[data-validations]");
+  var pendingBody = $("#pending-staff");
   var pendingEmpty = $("[data-pending-empty]");
 
-  // app.js replaces the buttons with a badge on click, so the row is read
-  // here in the capture phase (before app.js) and handled right after it.
-  document.addEventListener("click", function (e) {
-    var btn = e.target.closest("#pending-staff [data-decision]");
-    if (!btn) { return; }
-    var row = btn.closest("tr");
-    var validated = btn.getAttribute("data-decision") === "Validated";
-    setTimeout(function () {
-      if (pendingEmpty) { pendingEmpty.hidden = $all("#pending-staff tr[data-pending]").length > 0; }
-      if (validated && row && row.hasAttribute("data-email")) {
-        // the validated account joins "All staff"
-        SAMPLE_STAFF.push({
-          id: Date.now(), name: row.getAttribute("data-name"), email: row.getAttribute("data-email"),
-          since: today(), status: "active", fresh: true
-        });
-        if (validations) { validations.textContent = Number(validations.textContent) + 1; }
-        document.dispatchEvent(new CustomEvent("relay:staff-changed"));
-      }
-    }, 0);
-  }, true);
+  // "2026-09-29T16:40:00" -> "29/09/2026"
+  function ptDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
+  }
 
-  /* ---------------------------------------------------------
-     2. All staff (Staff management)
-     Deactivate keeps the account (it can't sign in any more);
-     Reactivate turns it back on. Alphabetical, 10 per page.
-     --------------------------------------------------------- */
+  // same as app.js: <p data-count="selector"> shows how many elements match
+  function recount() {
+    $all("[data-count]").forEach(function (el) {
+      el.textContent = document.querySelectorAll(el.getAttribute("data-count")).length;
+    });
+    if (pendingEmpty) { pendingEmpty.hidden = $all("#pending-staff tr[data-pending]").length > 0; }
+  }
+
+  function showCounts(counts) {
+    $all("[data-staff-count]").forEach(function (el) {
+      var key = el.getAttribute("data-staff-count");
+      if (key in counts) { el.textContent = counts[key]; }
+    });
+    if (validations && "validations_this_month" in counts) { validations.textContent = counts.validations_this_month; }
+  }
+
+  // Pending requests from the API. The buttons use data-staff-action
+  // (not data-decision) so app.js leaves them alone: the badge only
+  // appears after the server has saved the decision.
+  function renderPending(list) {
+    if (!pendingBody) { return; }
+    pendingBody.innerHTML = list.map(function (s) {
+      return '<tr data-pending data-id="' + s.id + '" data-name="' + escapeHtml(s.name) + '"><td>' + escapeHtml(s.name) +
+        "</td><td>" + escapeHtml(s.email) + "</td><td>" + escapeHtml(s.phone || "") + "</td><td>" + ptDate(s.requested_at) +
+        '</td><td><div class="actions">' +
+        '<button type="button" class="btn btn-sm btn-primary" data-staff-action="validate">✓ Validate</button>' +
+        '<button type="button" class="btn btn-sm btn-danger" data-staff-action="reject">✕ Reject</button></div></td></tr>';
+    }).join("");
+    recount();
+  }
+
+  if (USE_API && pendingBody) {
+    pendingBody.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-staff-action]");
+      if (!btn) { return; }
+      var row = btn.closest("tr");
+      var cell = btn.closest("td");
+      var validated = btn.getAttribute("data-staff-action") === "validate";
+      var old = $(".action-error", cell);
+      if (old) { old.remove(); }
+      $all("button", cell).forEach(function (b) { b.disabled = true; });
+
+      api("post", STAFF_URL, { id: Number(row.getAttribute("data-id")), action: btn.getAttribute("data-staff-action") })
+        .then(function (res) {
+          var word = validated ? "Validated" : "Rejected";
+          var badge = validated ? "badge-green" : "badge-red";
+          row.removeAttribute("data-pending");
+          cell.innerHTML = '<span class="badge ' + badge + '">' + (validated ? "✓ " : "✕ ") + word + "</span>";
+          var activity = $(".activity");
+          if (activity) {
+            activity.insertAdjacentHTML("afterbegin",
+              '<li class="row-new"><span class="badge ' + badge + '">' + word + "</span><div><strong>" +
+              (validated ? "Validated staff account" : "Rejected staff request") + "</strong><small>" +
+              escapeHtml(row.getAttribute("data-name")) + "</small></div><time>Just now</time></li>");
+          }
+          showCounts(res.counts);
+          recount();
+          if (validated) { document.dispatchEvent(new CustomEvent("relay:staff-changed", { detail: { id: res.staff.id } })); }
+        })
+        .catch(function (err) {
+          $all("button", cell).forEach(function (b) { b.disabled = false; });
+          cell.insertAdjacentHTML("beforeend", '<small class="action-error text-red">' + escapeHtml(err.message) + "</small>");
+        });
+    });
+  }
+
+  if (!USE_API) {
+    // app.js replaces the buttons with a badge on click, so the row is read
+    // here in the capture phase (before app.js) and handled right after it.
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest("#pending-staff [data-decision]");
+      if (!btn) { return; }
+      var row = btn.closest("tr");
+      var validated = btn.getAttribute("data-decision") === "Validated";
+      setTimeout(function () {
+        if (pendingEmpty) { pendingEmpty.hidden = $all("#pending-staff tr[data-pending]").length > 0; }
+        if (validated && row && row.hasAttribute("data-email")) {
+          // the validated account joins "All staff"
+          var id = Date.now();
+          SAMPLE_STAFF.push({ id: id, name: row.getAttribute("data-name"), email: row.getAttribute("data-email"),
+                              since: today(), status: "active" });
+          if (validations) { validations.textContent = Number(validations.textContent) + 1; }
+          document.dispatchEvent(new CustomEvent("relay:staff-changed", { detail: { id: id } }));
+        }
+      }, 0);
+    }, true);
+  }
+
+  // Where "All staff" gets its rows: the API or SAMPLE_STAFF.
+  // load() resolves with {items, total, page, pages, counts}.
+  var staffSource = USE_API ? {
+    load: function (filter, page) {
+      var self = this;
+      return api("get", STAFF_URL + "?status=" + encodeURIComponent(filter) + "&page=" + page).then(function (d) {
+        // only on the first load: later reloads keep the ✓ / ✕ badges in place
+        if (!self.pendingShown) { renderPending(d.pending); self.pendingShown = true; }
+        return {
+          items: d.staff.items.map(function (s) {
+            return { id: s.id, name: s.name, email: s.email, status: s.status, since: ptDate(s.member_since) };
+          }),
+          total: d.staff.total, page: d.staff.page, pages: d.staff.pages, counts: d.counts
+        };
+      });
+    },
+    act: function (id, action) { return api("post", STAFF_URL, { id: Number(id), action: action }); }
+  } : {
+    PAGE_SIZE: 10,
+    load: function (filter, page) {
+      var rows = SAMPLE_STAFF
+        .filter(function (s) { return filter === "all" || s.status === filter; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "pt"); });
+      var pages = Math.max(1, Math.ceil(rows.length / this.PAGE_SIZE));
+      page = Math.min(page, pages);
+      var counts = { active: 0, inactive: 0 };
+      SAMPLE_STAFF.forEach(function (s) { counts[s.status] += 1; });
+      return Promise.resolve({
+        items: rows.slice((page - 1) * this.PAGE_SIZE, page * this.PAGE_SIZE),
+        total: rows.length, page: page, pages: pages, counts: counts
+      });
+    },
+    act: function (id, action) {
+      var s = SAMPLE_STAFF.filter(function (x) { return String(x.id) === String(id); })[0];
+      s.status = action === "deactivate" ? "inactive" : "active";
+      return Promise.resolve();
+    }
+  };
+
+  /* All staff: alphabetical, 10 per page. Deactivate keeps the account
+     (it can't sign in any more); Reactivate turns it back on. */
   (function () {
     var body = $("#staff-body");
-    if (!body) { return; }
+    if (!body) {
+      // Profile page: only the pending list and the counts
+      if (USE_API && pendingBody) {
+        staffSource.load("all", 1).then(function (d) { showCounts(d.counts); }).catch(function () {
+          pendingBody.innerHTML = '<tr><td colspan="5" class="text-red">Could not load the staff requests.</td></tr>';
+        });
+      }
+      return;
+    }
 
-    var PAGE_SIZE = 10;
     var page = 1;
     var filter = $("#staff-status");
     var empty = $("[data-staff-empty]");
     var pager = $("[data-staff-pager]");
     var dialog = $("#deactivate-staff");
+    var confirmBtn = $("[data-confirm-deactivate]", dialog);
+    var shownRows = [];
     var toDeactivate = null;
     var highlight = null;
 
-    function byId(id) { return SAMPLE_STAFF.filter(function (s) { return String(s.id) === String(id); })[0]; }
+    function row(s) {
+      var active = s.status === "active";
+      var cls = String(s.id) === String(highlight) ? ' class="row-new"' : "";
+      return "<tr" + cls + "><td>" + escapeHtml(s.name) + "</td><td>" + escapeHtml(s.email) + "</td><td>" +
+        escapeHtml(s.since) + "</td><td" + (active ? "" : ' class="status-off"') + ">" +
+        (active ? "Active" : "Deactivated") + "</td><td>" +
+        (active
+          ? '<button type="button" class="btn btn-sm btn-danger btn-deactivate" data-deactivate="' + s.id + '">⊘ Deactivate</button>'
+          : '<button type="button" class="btn btn-sm btn-primary btn-reactivate" data-reactivate="' + s.id + '">↻ Reactivate</button>') +
+        "</td></tr>";
+    }
 
     function render() {
-      var rows = SAMPLE_STAFF
-        .filter(function (s) { return filter.value === "all" || s.status === filter.value; })
-        .sort(function (a, b) { return a.name.localeCompare(b.name, "pt"); });
-
-      var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-      page = Math.min(page, pages);
-      var shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-      body.innerHTML = shown.map(function (s) {
-        var active = s.status === "active";
-        var cls = s.id === highlight || s.fresh ? ' class="row-new"' : "";
-        return "<tr" + cls + "><td>" + escapeHtml(s.name) + "</td><td>" + escapeHtml(s.email) + "</td><td>" +
-          escapeHtml(s.since) + "</td><td" + (active ? "" : ' class="status-off"') + ">" +
-          (active ? "Active" : "Deactivated") + "</td><td>" +
-          (active
-            ? '<button type="button" class="btn btn-sm btn-danger btn-deactivate" data-deactivate="' + s.id + '">⊘ Deactivate</button>'
-            : '<button type="button" class="btn btn-sm btn-primary btn-reactivate" data-reactivate="' + s.id + '">↻ Reactivate</button>') +
-          "</td></tr>";
-      }).join("");
-      SAMPLE_STAFF.forEach(function (s) { delete s.fresh; });
-      highlight = null;
-
-      empty.hidden = rows.length > 0;
-      renderPager(pages, rows.length);
-      renderCounts();
+      return staffSource.load(filter.value, page).then(function (d) {
+        page = d.page;
+        shownRows = d.items;
+        body.innerHTML = d.items.map(row).join("");
+        highlight = null;
+        empty.hidden = d.total > 0;
+        renderPager(d.pages, d.total);
+        showCounts(d.counts);
+      }).catch(function () {
+        body.innerHTML = '<tr><td colspan="5" class="text-red">Could not load the staff accounts. Try again later.</td></tr>';
+        pager.hidden = true;
+      });
     }
 
     function renderPager(pages, total) {
@@ -225,11 +347,12 @@
       pager.innerHTML = html;
     }
 
-    function renderCounts() {
-      var counts = { active: 0, deactivated: 0 };
-      SAMPLE_STAFF.forEach(function (s) { counts[s.status] += 1; });
-      $all("[data-staff-count]").forEach(function (el) {
-        el.textContent = counts[el.getAttribute("data-staff-count")];
+    function byId(id) { return shownRows.filter(function (s) { return String(s.id) === String(id); })[0]; }
+
+    function act(id, action) {
+      return staffSource.act(id, action).then(function () {
+        highlight = id;
+        return render();
       });
     }
 
@@ -245,26 +368,36 @@
       if (del) {
         toDeactivate = byId(del.getAttribute("data-deactivate"));
         $("[data-deactivate-sub]", dialog).textContent = toDeactivate.name + " · " + toDeactivate.email;
+        var old = $(".action-error", dialog);
+        if (old) { old.remove(); }
         openDialog(dialog);
       }
       if (re) {
-        var s = byId(re.getAttribute("data-reactivate"));
-        s.status = "active";
-        highlight = s.id;
-        render();
+        re.disabled = true;
+        act(re.getAttribute("data-reactivate"), "reactivate").catch(function (err) {
+          re.disabled = false;
+          re.insertAdjacentHTML("afterend", '<small class="action-error text-red">' + escapeHtml(err.message) + "</small>");
+        });
       }
     });
 
-    $("[data-confirm-deactivate]", dialog).addEventListener("click", function () {
+    confirmBtn.addEventListener("click", function () {
       if (!toDeactivate) { return; }
-      toDeactivate.status = "deactivated";
-      highlight = toDeactivate.id;
-      toDeactivate = null;
-      closeDialog(dialog);
-      render();
+      confirmBtn.disabled = true;
+      act(toDeactivate.id, "deactivate").then(function () {
+        toDeactivate = null;
+        closeDialog(dialog);
+      }).catch(function (err) {
+        confirmBtn.closest(".modal-actions").insertAdjacentHTML("beforebegin",
+          '<p class="action-error text-red text-14">' + escapeHtml(err.message) + "</p>");
+      }).then(function () { confirmBtn.disabled = false; });
     });
 
-    document.addEventListener("relay:staff-changed", render);
+    // a request validated above joins this list
+    document.addEventListener("relay:staff-changed", function (e) {
+      highlight = e.detail && e.detail.id;
+      render();
+    });
     render();
   })();
 
