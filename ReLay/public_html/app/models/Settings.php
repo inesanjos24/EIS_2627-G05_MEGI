@@ -22,7 +22,7 @@ class Settings
     public float $rateKg;
     public ?string $updatedAt;   // ISO 8601, e.g. 2026-11-27T15:30:00
     public ?int $updatedBy;      // id of the admin who changed them
-    public ?string $updatedByName; // name shown in "Last changed by"
+    public ?string $updatedByName; // users.name of that admin ("Last changed by")
 
     public function __construct(
         float $feeBase = self::DEFAULT_FEE_BASE,

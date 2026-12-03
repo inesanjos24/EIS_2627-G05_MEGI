@@ -6,15 +6,21 @@ require_once __DIR__ . '/PricingService.php';
  *
  * While an order is Initiated or In Progress, the courier weighs the
  * parcel. If the real weight is higher than the declared one:
- *   1. the price is recalculated with PricingService (same rates);
+ *   1. the price is recalculated with PricingService, with the rates
+ *      stored in the order (the ones the client paid with);
  *   2. the client owes the difference in price PLUS the distance
- *      origin → destination (the trip back), at the current rate per km;
+ *      origin → destination (the trip back), at the order's rate per km;
  *   3. the order goes to `rto_hold` and the courier must stop.
  * After the client pays, release() lets the order continue or return.
  *
+ * In 01_schema.sql the result is kept in the order itself
+ * (actual_weight_kg, reweighed_at, rto_reason, rto_amount_due,
+ * rto_outcome 'deliver' | 'return') and the charge in payments
+ * (type 'rto_fee').
+ *
  * This file holds the rules that need no database (assess()). The
- * parts that save to the database — submit() and release() — are
- * added with ReweightDAO once the schema is in place.
+ * parts that save to the database — submit() and release() — come
+ * with ReweightDAO.
  */
 class ReweightService
 {
@@ -51,9 +57,10 @@ class ReweightService
     /**
      * Decides what happens to an order after it is weighed.
      *
-     * @param array $order keys: status, declared_weight_kg, volume_m3, distance_km
+     * @param array $order row of orders: status, declared_weight_kg, volume_m3, distance_km
+     *                     and, when present, fee_base, rate_km, rate_kg, price_total
      * @param float $actualKg weight measured by the courier
-     * @param Settings|null $rates null = current rates
+     * @param Settings|null $rates null = the order's own rates (or the current ones)
      * @return array{rto: bool, declared_weight_kg: float, actual_weight_kg: float, difference_kg: float,
      *               original_price: float, new_price: float, price_difference: float,
      *               return_distance_km: float, return_fee: float, amount_due: float, reason: string}
@@ -74,7 +81,7 @@ class ReweightService
         $declared = (float) $order['declared_weight_kg'];
         $m3 = (float) ($order['volume_m3'] ?? 0);
         $km = (float) ($order['distance_km'] ?? 0);
-        $rates = $rates ?? PricingService::currentRates();
+        $rates = $rates ?? self::orderRates($order) ?? PricingService::currentRates();
 
         $base = [
             'declared_weight_kg' => round($declared, 3),
@@ -99,12 +106,14 @@ class ReweightService
         // Heavier: same distance and volume, new weight → new price
         $before = PricingService::quote($km, $declared, $m3, $rates);
         $after = PricingService::quote($km, $actualKg, $m3, $rates);
-        $priceDifference = max(0, $after['total'] - $before['total']);
+        // the price the client really paid, when the order has it
+        $originalPrice = isset($order['price_total']) ? round((float) $order['price_total'], 2) : $before['total'];
+        $priceDifference = max(0, $after['total'] - $originalPrice);
         $returnFee = $km * $rates->rateKm;
 
         return $base + [
             'rto'                => true,
-            'original_price'     => $before['total'],
+            'original_price'     => $originalPrice,
             'new_price'          => $after['total'],
             'price_difference'   => round($priceDifference, 2),
             'return_distance_km' => round($km, 2),
@@ -116,6 +125,17 @@ class ReweightService
                 self::kg($declared)
             ),
         ];
+    }
+
+    /** The rates copied into the order when it was created (01_schema.sql). */
+    private static function orderRates(array $order): ?Settings
+    {
+        foreach (['fee_base', 'rate_km', 'rate_kg'] as $key) {
+            if (!isset($order[$key]) || (float) $order[$key] <= 0) {
+                return null;
+            }
+        }
+        return new Settings((float) $order['fee_base'], (float) $order['rate_km'], (float) $order['rate_kg']);
     }
 
     private static function kg(float $value): string

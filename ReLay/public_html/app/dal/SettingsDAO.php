@@ -2,8 +2,8 @@
 require_once __DIR__ . '/../models/Settings.php';
 
 /**
- * SettingsDAO — reads and writes the pricing rates (table `settings`,
- * one row with id = 1) — DAL, PDO prepared statements only.
+ * SettingsDAO — reads and writes the pricing rates (table `settings`
+ * of 01_schema.sql, one row with id = 1; the admin's name comes from users) — DAL, PDO prepared statements only.
  *
  * Saving the rates also writes a `pricing_updated` line in
  * `admin_activity`, in the same transaction: the rates never change
@@ -23,8 +23,11 @@ class SettingsDAO
     public function find(): ?Settings
     {
         $stmt = $this->db->prepare(
-            'SELECT fee_base, rate_km, rate_kg, updated_at, updated_by, updated_by_name
-               FROM settings WHERE id = 1'
+            'SELECT s.fee_base, s.rate_km, s.rate_kg, s.updated_at, s.updated_by,
+                    u.name AS updated_by_name
+               FROM settings s
+               LEFT JOIN users u ON u.id = s.updated_by
+              WHERE s.id = 1'
         );
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -45,18 +48,16 @@ class SettingsDAO
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare(
-                'INSERT INTO settings (id, fee_base, rate_km, rate_kg, updated_at, updated_by, updated_by_name)
-                 VALUES (1, :fee_base, :rate_km, :rate_kg, NOW(), :updated_by, :updated_by_name)
+                'INSERT INTO settings (id, fee_base, rate_km, rate_kg, updated_at, updated_by)
+                 VALUES (1, :fee_base, :rate_km, :rate_kg, NOW(), :updated_by)
                  ON DUPLICATE KEY UPDATE fee_base = VALUES(fee_base), rate_km = VALUES(rate_km),
-                   rate_kg = VALUES(rate_kg), updated_at = NOW(),
-                   updated_by = VALUES(updated_by), updated_by_name = VALUES(updated_by_name)'
+                   rate_kg = VALUES(rate_kg), updated_at = NOW(), updated_by = VALUES(updated_by)'
             );
             $stmt->execute([
                 ':fee_base'        => $rates->feeBase,
                 ':rate_km'         => $rates->rateKm,
                 ':rate_kg'         => $rates->rateKg,
                 ':updated_by'      => $rates->updatedBy,
-                ':updated_by_name' => $rates->updatedByName,
             ]);
 
             $log = $this->db->prepare(
