@@ -98,15 +98,35 @@ class PricingService
     /**
      * Builds a Settings object from valid input (call validateRates first).
      */
-    public static function ratesFromInput(array $input, ?int $adminId = null): Settings
+    public static function ratesFromInput(array $input, ?int $adminId = null, ?string $adminName = null): Settings
     {
         return new Settings(
             round(self::toNumber($input['fee_base']), 2),
             round(self::toNumber($input['rate_km']), 2),
             round(self::toNumber($input['rate_kg']), 2),
             date('c'),
-            $adminId
+            $adminId,
+            $adminName
         );
+    }
+
+    /**
+     * Saves new rates (PUT api/settings.php) and writes the change in
+     * the admin's activity. New orders use them from this moment on;
+     * prices already stored in orders don't change.
+     *
+     * @return array{errors: array, settings: ?Settings}
+     */
+    public static function updateRates(array $input, ?int $adminId = null, ?string $adminName = null): array
+    {
+        $errors = self::validateRates($input);
+        if ($errors) {
+            return ['errors' => $errors, 'settings' => null];
+        }
+        require_once __DIR__ . '/../dal/SettingsDAO.php';
+        $rates = self::ratesFromInput($input, $adminId, $adminName);
+        $saved = (new SettingsDAO())->save($rates);
+        return ['errors' => [], 'settings' => $saved];
     }
 
     /**

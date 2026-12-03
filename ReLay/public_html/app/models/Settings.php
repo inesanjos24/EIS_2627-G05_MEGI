@@ -22,19 +22,22 @@ class Settings
     public float $rateKg;
     public ?string $updatedAt;   // ISO 8601, e.g. 2026-11-27T15:30:00
     public ?int $updatedBy;      // id of the admin who changed them
+    public ?string $updatedByName; // name shown in "Last changed by"
 
     public function __construct(
         float $feeBase = self::DEFAULT_FEE_BASE,
         float $rateKm = self::DEFAULT_RATE_KM,
         float $rateKg = self::DEFAULT_RATE_KG,
         ?string $updatedAt = null,
-        ?int $updatedBy = null
+        ?int $updatedBy = null,
+        ?string $updatedByName = null
     ) {
         $this->feeBase = $feeBase;
         $this->rateKm = $rateKm;
         $this->rateKg = $rateKg;
         $this->updatedAt = $updatedAt;
         $this->updatedBy = $updatedBy;
+        $this->updatedByName = $updatedByName;
     }
 
     /** The spec's default rates (€2.50, €0.40/km, €0.30/kg). */
@@ -51,7 +54,8 @@ class Settings
             (float) $row['rate_km'],
             (float) $row['rate_kg'],
             $row['updated_at'] ?? null,
-            isset($row['updated_by']) ? (int) $row['updated_by'] : null
+            isset($row['updated_by']) ? (int) $row['updated_by'] : null,
+            $row['updated_by_name'] ?? null
         );
     }
 
@@ -64,6 +68,7 @@ class Settings
             'rate_kg'    => $this->rateKg,
             'updated_at' => $this->updatedAt,
             'updated_by' => $this->updatedBy,
+            'updated_by_name' => $this->updatedByName,
         ];
     }
 }

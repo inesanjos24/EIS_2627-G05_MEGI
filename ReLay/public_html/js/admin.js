@@ -64,6 +64,27 @@
     dialog.addEventListener("click", function (e) { if (e.target === dialog) { closeDialog(dialog); } });
   });
 
+  /* RelayAPI (js/api.js, Inês) answers with {"data": …} or {"error": …}.
+     This is the only place that depends on how it hands them back:
+     resolves with the data, rejects with an Error that has .status and,
+     on 422, .fields (field -> message). */
+  function api(method, url, body) {
+    return Promise.resolve()
+      .then(function () { return window.RelayAPI[method](url, body); })
+      .then(function (res) {
+        if (res && typeof res === "object" && "error" in res) { throw res; }
+        return res && typeof res === "object" && "data" in res ? res.data : res;
+      })
+      .catch(function (res) {
+        if (res instanceof Error && !res.body) { throw res; }
+        var payload = (res && res.body) || res || {};
+        var err = new Error(payload.error || (res && res.message) || "Request failed.");
+        err.status = res && res.status;
+        err.fields = payload.fields;
+        throw err;
+      });
+  }
+
   function download(filename, rows) {
     var csv = rows.map(function (r) {
       return r.map(function (value) {
@@ -589,18 +610,26 @@
 
   // Pricing: the example line follows the rates being typed.
   // Price = Fee_base + km × Rate_km + MAX(kg, m³ × 200) × Rate_kg
+  // With js/api.js loaded the rates come from / go to api/settings.php
+  // (PricingService on the server); without it the page keeps working
+  // on the values written in the HTML.
   (function () {
     var form = $("#pricing-form");
     if (!form) { return; }
 
     var EXAMPLE = { km: 4.3, kg: 2.0 };
-    var fields = { base: $("#fee-base"), km: $("#rate-km"), kg: $("#rate-kg") };
-    var saved = { base: fields.base.value, km: fields.km.value, kg: fields.kg.value };
+    var fields = { fee_base: $("#fee-base"), rate_km: $("#rate-km"), rate_kg: $("#rate-kg") };
+    var names = Object.keys(fields);
+    var saved = {};
     var text = $("[data-example-text]");
     var total = $("[data-example-total]");
+    var updated = $("[data-pricing-updated]");
+    var submit = $('[type="submit"]', form);
+
+    function remember() { names.forEach(function (n) { saved[n] = fields[n].value; }); }
 
     function draw() {
-      var base = toNumber(fields.base.value), rkm = toNumber(fields.km.value), rkg = toNumber(fields.kg.value);
+      var base = toNumber(fields.fee_base.value), rkm = toNumber(fields.rate_km.value), rkg = toNumber(fields.rate_kg.value);
       if ([base, rkm, rkg].some(function (n) { return isNaN(n) || n <= 0; })) {
         text.textContent = "Example • " + EXAMPLE.km + " km, " + EXAMPLE.kg.toFixed(1) + " kg charged: fill in the three rates";
         total.textContent = "—";
@@ -611,25 +640,67 @@
       total.textContent = money(base + EXAMPLE.km * rkm + EXAMPLE.kg * rkg, 2);
     }
 
-    [fields.base, fields.km, fields.kg].forEach(function (input) { input.addEventListener("input", draw); });
+    // "2026-11-15T10:24:00" -> "15/11/2026 at 10:24"
+    function when(iso) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(iso || "");
+      return m ? m[3] + "/" + m[2] + "/" + m[1] + " at " + m[4] + ":" + m[5] : "";
+    }
 
-    $("[data-pricing-cancel]", form).addEventListener("click", function () {
-      fields.base.value = saved.base;
-      fields.km.value = saved.km;
-      fields.kg.value = saved.kg;
-      if (V) { [fields.base, fields.km, fields.kg].forEach(function (el) { V.clearError(el); }); }
+    function fill(rates) {
+      names.forEach(function (n) { fields[n].value = Number(rates[n]).toFixed(2); });
+      remember();
+      if (rates.updated_at) {
+        updated.textContent = "Last changed" + (rates.updated_by_name ? " by " + rates.updated_by_name : "") +
+          " on " + when(rates.updated_at);
+      }
+      draw();
+    }
+
+    function clearErrors() {
+      if (V) { names.forEach(function (n) { V.clearError(fields[n]); }); }
       var alert = $(".form-alert", form);
       if (alert) { alert.remove(); }
+    }
+
+    names.forEach(function (n) { fields[n].addEventListener("input", draw); });
+
+    $("[data-pricing-cancel]", form).addEventListener("click", function () {
+      names.forEach(function (n) { fields[n].value = saved[n]; });
+      clearErrors();
       draw();
     });
 
-    form.addEventListener("relay:valid", function () {
-      saved = { base: fields.base.value, km: fields.km.value, kg: fields.kg.value };
-      var d = new Date();
-      $("[data-pricing-updated]").textContent = "Last changed by Rui Almeida on " + today() + " at " +
-        two(d.getHours()) + ":" + two(d.getMinutes());
+    form.addEventListener("relay:valid", function (e) {
+      if (!window.RelayAPI) {
+        // no API yet: keep the values in the page only
+        remember();
+        var d = new Date();
+        updated.textContent = "Last changed by Rui Almeida on " + today() + " at " + two(d.getHours()) + ":" + two(d.getMinutes());
+        return;
+      }
+      var success = e.detail.message;
+      e.detail.message = null;           // validation.js shows nothing; we answer after the server
+      var body = {};
+      names.forEach(function (n) { body[n] = toNumber(fields[n].value); });
+      submit.disabled = true;
+      api("put", "api/settings.php", body).then(function (rates) {
+        fill(rates);
+        if (V) { V.showAlert(form, "success", "✓ " + escapeHtml(success)); }
+      }).catch(function (err) {
+        var fieldErrors = (err && err.fields) || {};
+        if (V) {
+          Object.keys(fieldErrors).forEach(function (n) { if (fields[n]) { V.showError(fields[n], fieldErrors[n]); } });
+          V.showAlert(form, "error", escapeHtml((err && err.message) || "Could not save the rates. Try again."));
+        }
+      }).then(function () { submit.disabled = false; });
     });
 
+    remember();
     draw();
+    if (window.RelayAPI) {
+      api("get", "api/settings.php").then(fill).catch(function () {
+        if (V) { V.showAlert(form, "error", "Could not load the current rates. The values shown may be out of date."); }
+      });
+    }
   })();
 })();

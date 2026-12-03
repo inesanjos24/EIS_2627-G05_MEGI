@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS settings (
   rate_kg     DECIMAL(8,2)     NOT NULL,
   updated_at  DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   updated_by  INT UNSIGNED     NULL COMMENT 'admin who saved the rates (users.id)',
+  updated_by_name VARCHAR(100) NULL COMMENT 'name shown in "Last changed by", kept as it was',
   PRIMARY KEY (id),
   CONSTRAINT chk_settings_single_row CHECK (id = 1),
   CONSTRAINT chk_settings_fee_base   CHECK (fee_base > 0 AND fee_base <= 1000),
@@ -108,10 +109,10 @@ CREATE TABLE IF NOT EXISTS admin_activity (
 -- =========================================================
 
 -- spec defaults: €2.50 base, €0.40/km, €0.30/kg
-INSERT INTO settings (id, fee_base, rate_km, rate_kg, updated_at, updated_by)
-VALUES (1, 2.50, 0.40, 0.30, '2026-11-15 10:24:00', NULL)
-ON DUPLICATE KEY UPDATE fee_base = VALUES(fee_base), rate_km = VALUES(rate_km),
-                        rate_kg = VALUES(rate_kg), updated_at = VALUES(updated_at);
+INSERT INTO settings (id, fee_base, rate_km, rate_kg, updated_at, updated_by, updated_by_name)
+VALUES (1, 2.50, 0.40, 0.30, '2026-11-15 10:24:00', NULL, 'Rui Almeida')
+ON DUPLICATE KEY UPDATE fee_base = VALUES(fee_base), rate_km = VALUES(rate_km), rate_kg = VALUES(rate_kg),
+                        updated_at = VALUES(updated_at), updated_by_name = VALUES(updated_by_name);
 
 -- Amounts as ReweightService::assess() gives them with the default rates
 INSERT INTO order_reweigh
