@@ -3,81 +3,132 @@
    ---------------------------------------------------------
    css/style.css stays frozen with the Sprint 1 tokens; every new
    admin style lives here and only uses those tokens.
-   Loaded by admin-panel, admin-staff, admin-dashboard and
-   admin-profile (and by the re-weigh pop-up on the courier page).
+   Loaded by the admin pages (Staff management, Operational
+   dashboard, Finance, Profile, Edit profile) and by the re-weigh
+   pop-up on the courier page.
    ========================================================= */
 
-/* ---------- Toolbar above a table: filter + search ---------- */
-.table-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  background: var(--blue-50);
-}
-.segmented button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
+/* ---------- Small helpers missing from style.css ---------- */
+.text-amber { color: var(--amber); }
+.kpi .sub.text-amber { color: var(--amber); }
+.kpi .sub.text-orange { color: var(--orange); }
+.items-center { align-items: center; }
+.legend-dot.amber { background: #f59e0b; }
+/* blue KPI card: same size as the others (style.css gives .card.highlight a 3px ring) */
+.card.kpi.highlight { box-shadow: var(--shadow); }
+.hint-line { margin-top: 10px; font-size: 12px; color: var(--gray-600); line-height: 1.5; }
+
+/* ---------- Page head: actions on the right ---------- */
+.content > .card-head { flex-wrap: wrap; }
+.head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.btn-head { height: 34px; padding: 0 14px; font-weight: 500; }
+.btn-head svg { width: 15px; height: 15px; }
+
+/* ---------- Status filter ("Status: All ▾") ---------- */
+.select-status {
+  width: auto;
+  height: 34px;
+  padding-right: 34px;
+  background-color: #fff;
+  border-color: var(--gray-200);
   font-size: 13px;
-  color: var(--gray-700);
+  font-weight: 500;
+}
+
+/* ---------- All staff table ---------- */
+.status-off { color: var(--red); }
+.btn-deactivate, .btn-reactivate { gap: 5px; }
+.table tr.row-new td { background: #f2fbf5; }
+
+/* pagination (10 per page) */
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 14px; font-size: 13px; }
+.pager button {
+  min-width: 32px; height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  background: #fff;
   cursor: pointer;
 }
-.segmented button:hover { color: var(--blue); }
-.segmented button[aria-pressed="true"] { background: #fff; color: var(--blue); font-weight: 500; box-shadow: var(--shadow); }
-.segmented .count {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--blue-100);
-  color: var(--blue);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-}
-.search-box { width: min(280px, 100%); height: 36px; background: #fff; }
+.pager button[aria-current="page"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.pager button:disabled { opacity: .45; cursor: not-allowed; }
+.pager .info { margin-right: auto; color: var(--gray-600); }
 
-/* ---------- Staff list ---------- */
-.table tr.is-inactive td { color: var(--gray-600); }
-.table tr.is-inactive td:first-child strong { text-decoration: line-through; text-decoration-color: var(--gray-300); }
-.table td small.since { display: block; font-size: 11px; color: var(--gray-600); }
-.table td strong { font-weight: 500; }
-.badge-status::before {
-  content: "";
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.list-status { margin-bottom: 12px; }
-.list-status:empty { display: none; }
-
-/* small confirmation pop-up (deactivate) */
+/* ---------- Pop-ups ---------- */
 .modal.modal-sm { width: min(460px, calc(100% - 32px)); }
 .modal-icon.danger { background: var(--red-50); color: var(--red); }
 .modal-icon.amber { background: var(--amber-50); color: var(--amber); }
 
-/* ---------- Pricing model (admin panel) ---------- */
-.pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.price-preview {
-  padding: 16px;
-  border: 1px solid #dce6f5;
-  border-radius: var(--radius-lg);
-  background: #f8fafe;
+/* tabs (Import / Export CSV) */
+.tabs { display: flex; gap: 24px; margin: -4px 0 20px; border-bottom: 1px solid var(--gray-100); }
+.tabs button {
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font-size: 15px;
+  color: var(--gray-700);
+  cursor: pointer;
 }
-.price-preview h3 { font-size: 14px; font-weight: 500; margin-bottom: 10px; }
-.price-preview .form-grid { gap: 10px 12px; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--blue); color: var(--blue); font-weight: 500; }
+.tabs button:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+
+#csv-dialog .dropzone { min-height: 110px; background: var(--blue-50); border-color: var(--blue); }
+#csv-dialog .dropzone.done strong { color: var(--green); }
+.template-link { display: inline-block; margin-top: 12px; font-size: 13px; }
+.import-result {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #dce6f5;
+  border-radius: var(--radius);
+  background: #fff;
+  font-size: 12px;
+  color: var(--gray-700);
+}
+.import-result .summary { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 4px; font-size: 13px; font-weight: 500; }
+.import-result ul { display: grid; gap: 3px; }
+
+/* ---------- Donuts with other slices than style.css ---------- */
+.donut.donut-orders {
+  background: conic-gradient(var(--green) 0 58%, var(--blue) 58% 76%, var(--blue-light) 76% 86%, #f59e0b 86% 94%, var(--red) 94% 100%);
+}
+.donut.donut-revenue {
+  background: conic-gradient(var(--green) 0 40%, var(--blue) 40% 71%, var(--blue-light) 71% 95%, var(--red) 95% 100%);
+}
+
+/* ---------- Finance: pricing example ---------- */
+.example-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--blue-50);
+  font-size: 13px;
+  color: var(--blue);
+}
+.example-strip strong { font-size: 17px; font-weight: 600; color: var(--navy); }
+
+/* ---------- Profile: operational dashboard card ---------- */
+.dash-card { display: flex; flex-direction: column; }
+.dash-list { flex: 1; margin-bottom: 16px; }
+.dash-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #edf0f5;
+  font-size: 13px;
+}
+.dash-list small { display: block; font-size: 11px; }
+.dash-list strong { font-size: 18px; font-weight: 600; }
+
+/* ---------- WP4 re-weigh card (mounted in #reweigh-slot) ---------- */
 .price-lines { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; }
 .price-lines li { display: flex; justify-content: space-between; gap: 10px; }
 .price-lines li span:first-child { color: var(--gray-700); }
@@ -89,17 +140,6 @@
   font-size: 15px;
   color: var(--blue);
 }
-.formula { font-size: 12px; color: var(--gray-600); margin-top: 10px; line-height: 1.5; }
-.formula code { font-size: 11px; background: var(--blue-50); padding: 1px 4px; border-radius: 4px; }
-
-/* ---------- Dashboard additions ---------- */
-.bars.bars-money .bar .num { font-size: 10px; }
-.csv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.csv-grid h3 { font-size: 14px; font-weight: 500; margin-bottom: 10px; }
-.csv-preview { margin-top: 12px; font-size: 12px; }
-.csv-preview .table td, .csv-preview .table th { padding: 6px 8px; font-size: 11px; }
-
-/* ---------- WP4 re-weigh card (mounted in #reweigh-slot) ---------- */
 .reweigh-card .weights { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
 .reweigh-card .tile strong { font-size: 18px; }
 .rto-box {
@@ -117,12 +157,9 @@
 .rto-box .price-lines li.total { color: var(--red); border-top-color: #f5c2c2; }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 900px) {
-  .pricing-grid, .csv-grid { grid-template-columns: 1fr; }
-}
 @media (max-width: 600px) {
-  .table-toolbar { flex-direction: column; align-items: stretch; }
-  .segmented { justify-content: space-between; }
-  .search-box { width: 100%; }
+  .head-actions { width: 100%; }
+  .head-actions > * { flex: 1; }
   .reweigh-card .weights { grid-template-columns: 1fr; }
+  .tabs button { font-size: 14px; }
 }

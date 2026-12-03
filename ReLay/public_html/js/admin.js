@@ -1,22 +1,20 @@
 /* =========================================================
-   Relay - Admin pages
+   Relay - Admin pages (layout of the Sprint 2 Figma)
    ---------------------------------------------------------
-   1. "N pending staff" pill (admin panel)
-   2. Staff list: filter, search, edit, deactivate, reactivate
-      (admin-staff.html, feedback 25/11)
-   3. Pricing model: rates form + live price preview (admin panel)
-   4. Revenue by month chart (admin dashboard)
-   5. CSV export / import (admin dashboard)
+   1. Staff pending validation (Staff management + Profile)
+   2. All staff: status filter, 10 per page, deactivate / reactivate
+   3. Operational dashboard: period label + Import / Export CSV pop-up
+   4. Finance: period, revenue per month, pricing rates
 
    Sprint 2, phase A: the pages still run on the sample data
-   below. When the API is ready, each SAMPLE_* array is replaced by
-   a RelayAPI call (api/staff-validation.php, api/settings.php,
-   api/admin-stats.php, api/csv.php) and the price itself comes
-   from PricingService on the server.
+   below. When the API is ready, each SAMPLE_* is replaced by a
+   RelayAPI call (api/staff-validation.php, api/admin-stats.php,
+   api/csv.php, api/settings.php) and prices come from
+   PricingService on the server.
 
-   The Validate / Reject buttons of the pending staff table are
-   still handled by app.js (section 12): this file only reacts
-   after them, so it must be loaded AFTER app.js.
+   The Validate / Reject buttons are handled by app.js (section 12),
+   which also logs them in "Recent activity": this file only reacts
+   after it, so it must be loaded AFTER app.js.
    ========================================================= */
 (function () {
   "use strict";
@@ -32,13 +30,21 @@
     return div.innerHTML;
   }
 
+  function two(n) { return (n < 10 ? "0" : "") + n; }
   function today() {
     var d = new Date();
-    function two(n) { return (n < 10 ? "0" : "") + n; }
     return two(d.getDate()) + "/" + two(d.getMonth() + 1) + "/" + d.getFullYear();
   }
+  function isoDate(d) { return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); }
+  // "08/01/2026" -> Date
+  function parsePt(s) { var p = s.split("/"); return new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0])); }
 
-  function euro(n) { return "€" + Number(n).toFixed(2); }
+  // 3482 -> "3 482 €", 6.18 -> "6.18 €" (format used in the Figma)
+  function money(n, decimals) {
+    var parts = Number(n).toFixed(decimals == null ? 2 : decimals).split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return parts.join(".") + " €";
+  }
 
   function toNumber(value) {
     return V ? V.toNumber(value) : Number(String(value).replace(",", "."));
@@ -58,249 +64,556 @@
     dialog.addEventListener("click", function (e) { if (e.target === dialog) { closeDialog(dialog); } });
   });
 
-  /* ---------------------------------------------------------
-     1. "N pending staff" pill, in step with the pending table
-     --------------------------------------------------------- */
-  (function () {
-    var pill = $("[data-pending-pill]");
-    if (!pill) { return; }
-
-    var selector = pill.getAttribute("data-pending-pill");
-    var empty = $("[data-pending-empty]");
-
-    function update() {
-      var n = document.querySelectorAll(selector).length;
-      pill.textContent = n ? n + " pending staff" : "No pending staff";
-      if (empty) { empty.hidden = n > 0; }
-    }
-
-    // app.js registered its click listener first, so when this one runs
-    // the row has already lost its data-pending attribute.
-    document.addEventListener("click", function (e) {
-      if (e.target.closest("[data-decision]")) { update(); }
-    });
-
-    update();
-  })();
+  function download(filename, rows) {
+    var csv = rows.map(function (r) {
+      return r.map(function (value) {
+        var s = String(value == null ? "" : value);
+        return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(",");
+    }).join("\r\n");
+    var blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
 
   /* ---------------------------------------------------------
-     2. Staff list (admin-staff.html)
-     status: active | inactive  ("Delete" = becomes inactive)
+     Sample data (replaced by the API in phase D)
      --------------------------------------------------------- */
   var SAMPLE_STAFF = [
-    { id: 11, name: "Hugo Reis",        username: "hugo.reis",      email: "hugo.reis@relay.pt",      phone: "+351 912 345 670", nif: "234 567 890", validated_at: "26/11/2026", status: "active" },
-    { id: 10, name: "Marta Costa",      username: "marta.costa",    email: "marta.costa@relay.pt",    phone: "+351 913 456 781", nif: "245 678 901", validated_at: "29/09/2026", status: "active" },
-    { id: 9,  name: "Pedro Gomes",      username: "pedro.gomes",    email: "pedro.gomes@relay.pt",    phone: "+351 914 567 892", nif: "256 789 012", validated_at: "15/09/2026", status: "inactive", status_since: "30/10/2026" },
-    { id: 8,  name: "Ana Ferreira",     username: "ana.ferreira",   email: "ana.ferreira@relay.pt",   phone: "+351 915 678 903", nif: "267 890 123", validated_at: "02/09/2026", status: "active" },
-    { id: 7,  name: "Tiago Martins",    username: "tiago.martins",  email: "tiago.martins@relay.pt",  phone: "+351 916 789 014", nif: "278 901 234", validated_at: "18/07/2026", status: "active" },
-    { id: 6,  name: "Joana Ribeiro",    username: "joana.ribeiro",  email: "joana.ribeiro@relay.pt",  phone: "+351 917 890 125", nif: "289 012 345", validated_at: "03/06/2026", status: "active" },
-    { id: 5,  name: "Carlos Sousa",     username: "carlos.sousa",   email: "carlos.sousa@relay.pt",   phone: "+351 918 901 236", nif: "201 234 567", validated_at: "20/04/2026", status: "inactive", status_since: "12/10/2026" },
-    { id: 4,  name: "Inês Carvalho",    username: "ines.carvalho",  email: "ines.carvalho@relay.pt",  phone: "+351 919 012 347", nif: "212 345 678", validated_at: "11/03/2026", status: "active" },
-    { id: 3,  name: "Miguel Oliveira",  username: "miguel.oliveira", email: "miguel.oliveira@relay.pt", phone: "+351 921 123 458", nif: "223 456 789", validated_at: "05/02/2026", status: "active" },
-    { id: 2,  name: "Sara Pereira",     username: "sara.pereira",   email: "sara.pereira@relay.pt",   phone: "+351 922 234 569", nif: "234 567 801", validated_at: "14/01/2026", status: "active" }
+    { id: 1, name: "Ana Marques",   email: "ana.marques@relay.pt",   phone: "+351 912 345 670", nif: "234 567 890", since: "08/01/2026", status: "active" },
+    { id: 2, name: "Carla Nunes",   email: "carla.nunes@relay.pt",   phone: "+351 913 456 781", nif: "245 678 901", since: "14/03/2026", status: "active" },
+    { id: 3, name: "Hugo Ferreira", email: "hugo.ferreira@relay.pt", phone: "+351 914 567 892", nif: "256 789 012", since: "30/06/2026", status: "active" },
+    { id: 4, name: "Marta Costa",   email: "marta.costa@relay.pt",   phone: "+351 915 678 903", nif: "267 890 123", since: "05/02/2026", status: "active" },
+    { id: 5, name: "Paulo Sousa",   email: "paulo.sousa@relay.pt",   phone: "+351 916 789 014", nif: "278 901 234", since: "10/10/2026", status: "active" },
+    { id: 6, name: "Sara Matos",    email: "sara.matos@relay.pt",    phone: "+351 917 890 125", nif: "289 012 345", since: "09/09/2026", status: "active" },
+    { id: 7, name: "Tiago Ramos",   email: "tiago.ramos@relay.pt",   phone: "+351 918 901 236", nif: "201 234 567", since: "02/05/2026", status: "deactivated" }
   ];
 
+  var SAMPLE_USERS = [
+    { name: "Ana Martins", email: "ana.martins@mail.pt", phone: "+351 912 000 111", nif: "245 000 111", created: "12/03/2026" },
+    { name: "Luís Rocha",  email: "luis.rocha@mail.pt",  phone: "+351 913 000 222", nif: "236 000 222", created: "18/11/2026" }
+  ];
+  var SAMPLE_COURIERS = [
+    { name: "João Silva",  email: "joao.silva@mail.pt",  phone: "+351 914 000 333", nif: "227 000 333", status: "active", created: "02/02/2026" },
+    { name: "Marta Lopes", email: "marta.lopes@mail.pt", phone: "+351 915 000 444", nif: "218 000 444", status: "active", created: "21/04/2026" },
+    { name: "Rui Costa",   email: "rui.costa@mail.pt",   phone: "+351 916 000 555", nif: "209 000 555", status: "active", created: "07/11/2026" }
+  ];
+  var SAMPLE_VEHICLES = [
+    { plate: "45-ZZ-11", type: "Moto", kg: 30,  m3: 0.1, courier: "joao.silva@mail.pt",  insurance: "2027-03-10", inspection: "2027-01-22", created: "03/02/2026" },
+    { plate: "77-AB-90", type: "Van",  kg: 800, m3: 6,   courier: "marta.lopes@mail.pt", insurance: "2027-05-02", inspection: "2026-12-15", created: "25/04/2026" },
+    { plate: "12-QR-34", type: "Van",  kg: 700, m3: 3.8, courier: "rui.costa@mail.pt",   insurance: "2027-08-19", inspection: "2027-06-30", created: "10/11/2026" }
+  ];
+  var SAMPLE_ORDERS = [
+    { id: 1042, client: "ana.martins@mail.pt", status: "in_progress", o: [41.1780, -8.5980], d: [41.1496, -8.6110], kg: 4.5, m3: 0.03, price: 10.3, created: "27/11/2026" },
+    { id: 1038, client: "luis.rocha@mail.pt",  status: "completed",   o: [41.1579, -8.6291], d: [41.1621, -8.5833], kg: 1.2, m3: 0.01, price: 5.62, created: "02/10/2026" },
+    { id: 1044, client: "ana.martins@mail.pt", status: "initiated",   o: [41.1450, -8.6100], d: [41.1700, -8.6000], kg: 3,   m3: 0.02, price: 7.9,  created: "29/11/2026" }
+  ];
+
+  // heaviest load each vehicle type may declare (same as js/data.js)
+  var TYPE_LIMITS = { Bike: 15, Moto: 30, Van: 800, Truck: 3500 };
+
+  /* ---------------------------------------------------------
+     1. Staff pending validation (Staff management + Profile)
+     --------------------------------------------------------- */
+  var validations = $("[data-validations]");
+  var pendingEmpty = $("[data-pending-empty]");
+
+  // app.js replaces the buttons with a badge on click, so the row is read
+  // here in the capture phase (before app.js) and handled right after it.
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("#pending-staff [data-decision]");
+    if (!btn) { return; }
+    var row = btn.closest("tr");
+    var validated = btn.getAttribute("data-decision") === "Validated";
+    setTimeout(function () {
+      if (pendingEmpty) { pendingEmpty.hidden = $all("#pending-staff tr[data-pending]").length > 0; }
+      if (validated && row && row.hasAttribute("data-email")) {
+        // the validated account joins "All staff"
+        SAMPLE_STAFF.push({
+          id: Date.now(), name: row.getAttribute("data-name"), email: row.getAttribute("data-email"),
+          since: today(), status: "active", fresh: true
+        });
+        if (validations) { validations.textContent = Number(validations.textContent) + 1; }
+        document.dispatchEvent(new CustomEvent("relay:staff-changed"));
+      }
+    }, 0);
+  }, true);
+
+  /* ---------------------------------------------------------
+     2. All staff (Staff management)
+     Deactivate keeps the account (it can't sign in any more);
+     Reactivate turns it back on. Alphabetical, 10 per page.
+     --------------------------------------------------------- */
   (function () {
     var body = $("#staff-body");
     if (!body) { return; }
 
-    var filter = "all";
-    var editing = null;      // staff being edited
-    var toDeactivate = null; // staff waiting for confirmation
-    var search = $("#staff-search");
-    var statusBox = $("[data-staff-status]");
+    var PAGE_SIZE = 10;
+    var page = 1;
+    var filter = $("#staff-status");
     var empty = $("[data-staff-empty]");
-    var editDialog = $("#edit-staff");
-    var editForm = $("#edit-staff-form");
-    var deactDialog = $("#deactivate-staff");
+    var pager = $("[data-staff-pager]");
+    var dialog = $("#deactivate-staff");
+    var toDeactivate = null;
+    var highlight = null;
 
-    function byId(id) {
-      return SAMPLE_STAFF.filter(function (s) { return s.id === id; })[0];
-    }
+    function byId(id) { return SAMPLE_STAFF.filter(function (s) { return String(s.id) === String(id); })[0]; }
 
-    function matches(s) {
-      if (filter !== "all" && s.status !== filter) { return false; }
-      var q = search ? search.value.trim().toLowerCase() : "";
-      if (!q) { return true; }
-      return [s.name, s.username, s.email, s.nif.replace(/\s/g, ""), s.nif].some(function (v) {
-        return v.toLowerCase().indexOf(q) !== -1;
-      });
-    }
+    function render() {
+      var rows = SAMPLE_STAFF
+        .filter(function (s) { return filter.value === "all" || s.status === filter.value; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "pt"); });
 
-    function statusBadge(s) {
-      if (s.status === "active") {
-        return '<span class="badge badge-green badge-status">Active</span>';
-      }
-      return '<span class="badge badge-gray badge-status">Non-active</span>' +
-        (s.status_since ? '<small class="since">since ' + escapeHtml(s.status_since) + "</small>" : "");
-    }
+      var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      page = Math.min(page, pages);
+      var shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-    function actions(s) {
-      if (s.status === "active") {
-        return '<div class="actions">' +
-          '<button type="button" class="btn btn-sm btn-outline" data-edit="' + s.id + '">Edit</button>' +
-          '<button type="button" class="btn btn-sm btn-danger" data-deactivate="' + s.id + '">Delete</button></div>';
-      }
-      return '<div class="actions"><button type="button" class="btn btn-sm btn-primary" data-reactivate="' + s.id + '">↺ Reactivate</button></div>';
-    }
-
-    function render(highlightId) {
-      var rows = SAMPLE_STAFF.filter(matches);
-      body.innerHTML = rows.map(function (s) {
-        var cls = (s.status === "inactive" ? "is-inactive" : "") + (s.id === highlightId ? " row-new" : "");
-        return '<tr class="' + cls.trim() + '">' +
-          "<td><strong>" + escapeHtml(s.name) + "</strong></td>" +
-          "<td>" + escapeHtml(s.username) + "</td>" +
-          "<td>" + escapeHtml(s.email) + "</td>" +
-          "<td>" + escapeHtml(s.phone) + "</td>" +
-          "<td>" + escapeHtml(s.nif) + "</td>" +
-          "<td>" + escapeHtml(s.validated_at) + "</td>" +
-          "<td>" + statusBadge(s) + "</td>" +
-          "<td>" + actions(s) + "</td></tr>";
+      body.innerHTML = shown.map(function (s) {
+        var active = s.status === "active";
+        var cls = s.id === highlight || s.fresh ? ' class="row-new"' : "";
+        return "<tr" + cls + "><td>" + escapeHtml(s.name) + "</td><td>" + escapeHtml(s.email) + "</td><td>" +
+          escapeHtml(s.since) + "</td><td" + (active ? "" : ' class="status-off"') + ">" +
+          (active ? "Active" : "Deactivated") + "</td><td>" +
+          (active
+            ? '<button type="button" class="btn btn-sm btn-danger btn-deactivate" data-deactivate="' + s.id + '">⊘ Deactivate</button>'
+            : '<button type="button" class="btn btn-sm btn-primary btn-reactivate" data-reactivate="' + s.id + '">↻ Reactivate</button>') +
+          "</td></tr>";
       }).join("");
-      if (empty) { empty.hidden = rows.length > 0; }
+      SAMPLE_STAFF.forEach(function (s) { delete s.fresh; });
+      highlight = null;
+
+      empty.hidden = rows.length > 0;
+      renderPager(pages, rows.length);
       renderCounts();
     }
 
+    function renderPager(pages, total) {
+      pager.hidden = pages < 2;
+      if (pages < 2) { pager.innerHTML = ""; return; }
+      var html = '<span class="info">' + total + " accounts</span>" +
+        '<button type="button" data-page="' + (page - 1) + '"' + (page === 1 ? " disabled" : "") + ' aria-label="Previous page">‹</button>';
+      for (var i = 1; i <= pages; i += 1) {
+        html += '<button type="button" data-page="' + i + '"' + (i === page ? ' aria-current="page"' : "") + ">" + i + "</button>";
+      }
+      html += '<button type="button" data-page="' + (page + 1) + '"' + (page === pages ? " disabled" : "") + ' aria-label="Next page">›</button>';
+      pager.innerHTML = html;
+    }
+
     function renderCounts() {
-      var counts = { all: SAMPLE_STAFF.length, active: 0, inactive: 0 };
+      var counts = { active: 0, deactivated: 0 };
       SAMPLE_STAFF.forEach(function (s) { counts[s.status] += 1; });
       $all("[data-staff-count]").forEach(function (el) {
         el.textContent = counts[el.getAttribute("data-staff-count")];
       });
     }
 
-    function say(type, html) {
-      statusBox.innerHTML = '<div class="form-alert form-alert-' + type + '" role="status">' + html + "</div>";
-    }
-
-    // filter buttons
-    $all("[data-filter]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        filter = btn.getAttribute("data-filter");
-        $all("[data-filter]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
-        render();
-      });
+    filter.addEventListener("change", function () { page = 1; render(); });
+    pager.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-page]");
+      if (b && !b.disabled) { page = Number(b.getAttribute("data-page")); render(); }
     });
-    if (search) { search.addEventListener("input", function () { render(); }); }
 
-    // table buttons
     body.addEventListener("click", function (e) {
-      var edit = e.target.closest("[data-edit]");
       var del = e.target.closest("[data-deactivate]");
       var re = e.target.closest("[data-reactivate]");
-
-      if (edit) {
-        editing = byId(Number(edit.getAttribute("data-edit")));
-        $all(".form-alert", editForm).forEach(function (box) { box.remove(); });
-        if (V) { $all("input", editForm).forEach(function (el) { V.clearError(el); }); }
-        $("[data-edit-sub]", editDialog).textContent = editing.username + " · validated on " + editing.validated_at;
-        $("#es-name").value = editing.name;
-        $("#es-username").value = editing.username;
-        $("#es-email").value = editing.email;
-        $("#es-phone").value = editing.phone;
-        $("#es-nif").value = editing.nif;
-        openDialog(editDialog);
-        $("#es-name").focus();
-      }
-
       if (del) {
-        toDeactivate = byId(Number(del.getAttribute("data-deactivate")));
-        $("[data-deactivate-sub]", deactDialog).textContent = toDeactivate.name + " · " + toDeactivate.email;
-        openDialog(deactDialog);
+        toDeactivate = byId(del.getAttribute("data-deactivate"));
+        $("[data-deactivate-sub]", dialog).textContent = toDeactivate.name + " · " + toDeactivate.email;
+        openDialog(dialog);
       }
-
       if (re) {
-        var s = byId(Number(re.getAttribute("data-reactivate")));
+        var s = byId(re.getAttribute("data-reactivate"));
         s.status = "active";
-        s.status_since = today();
-        say("success", "✓ " + escapeHtml(s.name) + " is active again and can sign in.");
-        render(s.id);
+        highlight = s.id;
+        render();
       }
     });
 
-    // confirm "Delete" -> Non-active
-    $("[data-confirm-deactivate]", deactDialog).addEventListener("click", function () {
+    $("[data-confirm-deactivate]", dialog).addEventListener("click", function () {
       if (!toDeactivate) { return; }
-      toDeactivate.status = "inactive";
-      toDeactivate.status_since = today();
-      say("success", "✓ " + escapeHtml(toDeactivate.name) +
-        " is now Non-active and can no longer sign in. Use <strong>Reactivate</strong> to undo.");
-      var id = toDeactivate.id;
+      toDeactivate.status = "deactivated";
+      highlight = toDeactivate.id;
       toDeactivate = null;
-      closeDialog(deactDialog);
-      render(id);
+      closeDialog(dialog);
+      render();
     });
 
-    // edit form: the usual field checks come from validation.js;
-    // this rule adds "email already used by another account"
-    if (V && editForm) {
-      V.addRule(editForm, function () {
-        var email = $("#es-email").value.trim().toLowerCase();
-        var dup = SAMPLE_STAFF.some(function (s) { return s !== editing && s.email.toLowerCase() === email; });
-        return dup ? [{ el: $("#es-email"), message: "Another account already uses this email" }] : [];
-      });
-
-      editForm.addEventListener("relay:valid", function (e) {
-        editing.name = $("#es-name").value.trim();
-        editing.email = $("#es-email").value.trim();
-        editing.phone = $("#es-phone").value.trim();
-        editing.nif = $("#es-nif").value.trim();
-        e.detail.message = null;   // no message in the form: the pop-up closes and the table shows the change
-        closeDialog(editDialog);
-        say("success", "✓ " + escapeHtml(editing.name) + "'s details were updated.");
-        render(editing.id);
-      });
-    }
-
+    document.addEventListener("relay:staff-changed", render);
     render();
   })();
 
   /* ---------------------------------------------------------
-     3. Pricing model (admin panel)
-     Price = Fee_base + km × Rate_km + MAX(kg, m³ × 200) × Rate_kg
-     The preview only shows the admin the effect of the rates;
-     orders are priced on the server (PricingService).
+     3. Operational dashboard: period label + CSV pop-up
      --------------------------------------------------------- */
+  var PERIODS = {
+    "7d":   { label: "last 7 days",  days: 7 },
+    "30d":  { label: "last 30 days", days: 30 },
+    "year": { label: "this year",    days: null }
+  };
+
+  (function () {
+    var period = $("#period");
+    var label = $("[data-period-label]");
+    if (period && label) {
+      period.addEventListener("change", function () {
+        label.textContent = "Overview • " + PERIODS[period.value].label;
+      });
+    }
+
+    var dialog = $("#csv-dialog");
+    if (!dialog || !V) { return; }
+
+    var sub = $("[data-csv-sub]", dialog);
+    var tabs = $all("[data-tab]", dialog);
+    var exportForm = $("#csv-export");
+    var importForm = $("#csv-import");
+    var from = $("#export-from");
+    var to = $("#export-to");
+
+    var SUBTITLES = { "export": "Uses the period selected on the dashboard", "import": "Add records in bulk from a CSV file" };
+
+    function showTab(name) {
+      tabs.forEach(function (t) {
+        var on = t.getAttribute("data-tab") === name;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+      });
+      exportForm.hidden = name !== "export";
+      importForm.hidden = name !== "import";
+      sub.textContent = SUBTITLES[name];
+    }
+    tabs.forEach(function (t) {
+      t.addEventListener("click", function () { showTab(t.getAttribute("data-tab")); });
+      t.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") { return; }
+        var next = tabs[(tabs.indexOf(t) + 1) % tabs.length];
+        next.focus();
+        showTab(next.getAttribute("data-tab"));
+      });
+    });
+
+    // From / To start with the dashboard's period
+    function presetDates() {
+      var p = PERIODS[period ? period.value : "7d"];
+      var end = new Date();
+      var start = new Date();
+      if (p.days) { start.setDate(start.getDate() - (p.days - 1)); } else { start = new Date(end.getFullYear(), 0, 1); }
+      from.value = isoDate(start);
+      to.value = isoDate(end);
+    }
+
+    $("[data-open-csv]").addEventListener("click", function () {
+      presetDates();
+      $("[data-export-status]").textContent = "";
+      showTab("export");
+      openDialog(dialog);
+    });
+
+    /* ----- Export ----- */
+    var EXPORT = {
+      users: {
+        head: ["name", "email", "phone", "nif", "created_at"],
+        rows: function () { return SAMPLE_USERS.map(function (u) { return { created: u.created, cells: [u.name, u.email, u.phone, u.nif] }; }); }
+      },
+      staff: {
+        head: ["name", "email", "phone", "nif", "status", "created_at"],
+        rows: function () { return SAMPLE_STAFF.map(function (s) { return { created: s.since, cells: [s.name, s.email, s.phone || "", s.nif || "", s.status] }; }); }
+      },
+      couriers: {
+        head: ["name", "email", "phone", "nif", "status", "created_at"],
+        rows: function () { return SAMPLE_COURIERS.map(function (c) { return { created: c.created, cells: [c.name, c.email, c.phone, c.nif, c.status] }; }); }
+      },
+      vehicles: {
+        head: ["plate", "vehicle_type", "max_weight_kg", "max_vol_m3", "courier_email", "insurance_expiry", "inspection_expiry", "created_at"],
+        rows: function () { return SAMPLE_VEHICLES.map(function (v) { return { created: v.created, cells: [v.plate, v.type, v.kg, v.m3, v.courier, v.insurance, v.inspection] }; }); }
+      },
+      orders: {
+        head: ["id", "client_email", "status", "origin_lat", "origin_lng", "destination_lat", "destination_lng", "weight_kg", "volume_m3", "price_eur", "created_at"],
+        rows: function () {
+          return SAMPLE_ORDERS.map(function (o) {
+            return { created: o.created, cells: [o.id, o.client, o.status, o.o[0], o.o[1], o.d[0], o.d[1], o.kg, o.m3, o.price.toFixed(2)] };
+          });
+        }
+      }
+    };
+
+    V.addRule(exportForm, function () {
+      if (from.value && to.value && from.value > to.value) {
+        return [{ el: to, message: "The end date must be on or after the start date" }];
+      }
+      return [];
+    });
+
+    exportForm.addEventListener("relay:valid", function (e) {
+      e.detail.message = null;
+      var entity = $("#export-entity").value;
+      var spec = EXPORT[entity];
+      var rows = spec.rows().filter(function (r) {
+        var d = isoDate(parsePt(r.created));
+        return (!from.value || d >= from.value) && (!to.value || d <= to.value);
+      });
+      var name = "relay-" + entity + "-" + isoDate(new Date()) + ".csv";
+      download(name, [spec.head].concat(rows.map(function (r) { return r.cells.concat([isoDate(parsePt(r.created))]); })));
+      $("[data-export-status]").textContent = "✓ " + name + " — " + rows.length + " row" + (rows.length === 1 ? "" : "s") +
+        (from.value || to.value ? " created in the chosen dates" : "") + ". Passwords are never exported.";
+    });
+
+    /* ----- Import ----- */
+    var IMPORT = {
+      users:    { label: "Users",    head: ["name", "email", "phone", "nif", "password"] },
+      staff:    { label: "Staff",    head: ["name", "email", "phone", "nif", "password"] },
+      couriers: { label: "Couriers", head: ["name", "email", "phone", "nif", "password"] },
+      vehicles: { label: "Vehicles", head: ["plate", "vehicle_type", "max_weight_kg", "max_vol_m3", "courier_email", "insurance_expiry", "inspection_expiry"] },
+      orders:   { label: "Orders",   head: ["client_email", "origin_lat", "origin_lng", "destination_lat", "destination_lng", "weight_kg", "volume_m3"] }
+    };
+
+    var entitySel = $("#import-entity");
+    var templateBtn = $("[data-csv-template]");
+    var fileInput = $("#csv-file");
+    var result = $("[data-import-result]");
+    var parsed = null; // { header, rows } of the chosen file
+
+    function syncTemplate() {
+      templateBtn.textContent = "Download the " + IMPORT[entitySel.value].label + " template (.csv)";
+      result.hidden = true;
+    }
+    entitySel.addEventListener("change", syncTemplate);
+    templateBtn.addEventListener("click", function () {
+      download("relay-" + entitySel.value + "-template.csv", [IMPORT[entitySel.value].head]);
+    });
+    syncTemplate();
+
+    // small CSV reader: quoted cells, "" inside quotes, , or ; separators
+    function parseCsv(text) {
+      var first = text.split(/\r?\n/)[0] || "";
+      var sep = first.split(";").length > first.split(",").length ? ";" : ",";
+      var rows = [], row = [], cell = "", quoted = false;
+      for (var i = 0; i < text.length; i += 1) {
+        var c = text[i];
+        if (quoted) {
+          if (c === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+          else if (c === '"') { quoted = false; }
+          else { cell += c; }
+        } else if (c === '"') { quoted = true; }
+        else if (c === sep) { row.push(cell); cell = ""; }
+        else if (c === "\n" || c === "\r") {
+          if (c === "\r" && text[i + 1] === "\n") { i += 1; }
+          row.push(cell); cell = "";
+          if (row.join("").trim() !== "") { rows.push(row); }
+          row = [];
+        } else { cell += c; }
+      }
+      row.push(cell);
+      if (row.join("").trim() !== "") { rows.push(row); }
+      return rows;
+    }
+
+    // after app.js has written "✓ name", add the number of rows
+    fileInput.addEventListener("change", function () {
+      parsed = null;
+      result.hidden = true;
+      var f = fileInput.files[0];
+      if (!f) { return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var rows = parseCsv(String(reader.result).replace(/^﻿/, ""));
+        var header = (rows.shift() || []).map(function (h) { return h.trim().toLowerCase(); });
+        parsed = { header: header, rows: rows };
+        $(".dz-text", fileInput.closest(".dropzone")).innerHTML = "<strong>✓ " + escapeHtml(f.name) + "</strong><small>" +
+          rows.length + " row" + (rows.length === 1 ? "" : "s") + " • click to replace</small>";
+      };
+      reader.readAsText(f);
+    });
+
+    V.addRule(importForm, function () {
+      var f = fileInput.files[0];
+      if (!f) { return []; }
+      if (!/\.csv$/i.test(f.name)) { return [{ el: fileInput, message: "Choose a .csv file" }]; }
+      if (f.size > 2 * 1024 * 1024) { return [{ el: fileInput, message: "The file is larger than 2 MB" }]; }
+      return [];
+    });
+
+    function known(list, key) {
+      var set = {};
+      list.forEach(function (x) { set[String(x[key]).toLowerCase()] = true; });
+      return set;
+    }
+
+    // checks one line; returns an error text or null
+    function checkRow(entity, r, seen) {
+      var num = function (v) { return toNumber(v); };
+      if (entity === "vehicles") {
+        var plate = r.plate.trim().toUpperCase();
+        var type = r.vehicle_type.trim();
+        var kg = num(r.max_weight_kg), m3 = num(r.max_vol_m3);
+        if (!/^[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}$/.test(plate)) { return "license plate " + (plate || "(empty)") + " is not valid (e.g. 12-AB-34)"; }
+        if (seen.plates[plate.toLowerCase()]) { return "license plate " + plate + " already exists"; }
+        if (!TYPE_LIMITS[type]) { return "vehicle type \"" + type + "\" doesn't exist (Bike, Moto, Van or Truck)"; }
+        if (isNaN(kg) || kg <= 0) { return "max weight must be a number greater than 0"; }
+        if (kg > TYPE_LIMITS[type]) { return "max weight " + kg + " kg is above the " + type + " limit (" + TYPE_LIMITS[type] + " kg)"; }
+        if (isNaN(m3) || m3 <= 0) { return "max volume must be a number greater than 0"; }
+        if (!seen.couriers[r.courier_email.trim().toLowerCase()]) { return "courier email not found"; }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(r.insurance_expiry.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(r.inspection_expiry.trim())) {
+          return "expiry dates must be in the format YYYY-MM-DD";
+        }
+        seen.plates[plate.toLowerCase()] = true;
+        return null;
+      }
+      if (entity === "orders") {
+        var lat1 = num(r.origin_lat), lng1 = num(r.origin_lng), lat2 = num(r.destination_lat), lng2 = num(r.destination_lng);
+        if (!seen.clients[r.client_email.trim().toLowerCase()]) { return "client email not found"; }
+        if ([lat1, lat2].some(function (v) { return isNaN(v) || v < -90 || v > 90; })) { return "latitude must be between −90 and 90"; }
+        if ([lng1, lng2].some(function (v) { return isNaN(v) || v < -180 || v > 180; })) { return "longitude must be between −180 and 180"; }
+        if (!(num(r.weight_kg) > 0) || !(num(r.volume_m3) > 0)) { return "weight and volume must be numbers greater than 0"; }
+        return null;
+      }
+      // users, staff, couriers
+      var email = r.email.trim().toLowerCase();
+      if (!r.name.trim()) { return "name is empty"; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { return "email " + (email || "(empty)") + " is not valid"; }
+      if (seen.emails[email]) { return "email " + email + " already exists"; }
+      if (!/^\+?[0-9 ]{9,18}$/.test(r.phone.trim())) { return "phone number is not valid"; }
+      if (!/^\d{9}$/.test(r.nif.replace(/\s/g, ""))) { return "NIF must have 9 digits"; }
+      if (r.password.length < 8 || !/\d/.test(r.password)) { return "password needs 8+ characters with a number"; }
+      seen.emails[email] = true;
+      return null;
+    }
+
+    importForm.addEventListener("relay:valid", function (e) {
+      e.detail.message = null;
+      if (!parsed) { return; }   // the file is still being read
+      var entity = entitySel.value;
+      var expected = IMPORT[entity].head;
+      var missing = expected.filter(function (c) { return parsed.header.indexOf(c) === -1; });
+
+      if (missing.length || !parsed.rows.length) {
+        result.innerHTML = '<p class="summary text-red">✕ Nothing imported</p><ul><li>' +
+          (missing.length ? "Missing columns: " + escapeHtml(missing.join(", ")) + ". Use the template." : "The file has no data rows.") + "</li></ul>";
+        result.hidden = false;
+        return;
+      }
+
+      // emails, plates, couriers and clients that already exist
+      var seen = {
+        emails: known(SAMPLE_STAFF.concat(SAMPLE_USERS, SAMPLE_COURIERS), "email"),
+        plates: known(SAMPLE_VEHICLES, "plate"),
+        couriers: known(SAMPLE_COURIERS, "email"),
+        clients: known(SAMPLE_USERS, "email")
+      };
+      var ok = 0, errors = [];
+      parsed.rows.forEach(function (cells, i) {
+        var r = {};
+        parsed.header.forEach(function (h, k) { r[h] = cells[k] == null ? "" : String(cells[k]); });
+        var problem = cells.length !== parsed.header.length
+          ? "has " + cells.length + " cells, expected " + parsed.header.length
+          : checkRow(entity, r, seen);
+        if (problem) { errors.push("Row " + (i + 2) + " — " + problem); } else { ok += 1; }
+      });
+
+      var shown = errors.slice(0, 8);
+      result.innerHTML = '<p class="summary">' +
+        (ok ? '<span class="text-green">✓ ' + ok + " row" + (ok === 1 ? "" : "s") + " imported</span>" : '<span class="text-red">✕ Nothing imported</span>') +
+        (errors.length ? '<span class="text-red">✕ ' + errors.length + " row" + (errors.length === 1 ? "" : "s") + " with errors</span>" : "") +
+        "</p>" +
+        (shown.length ? "<ul>" + shown.map(function (m) { return "<li>" + escapeHtml(m) + "</li>"; }).join("") +
+          (errors.length > shown.length ? "<li>…and " + (errors.length - shown.length) + " more</li>" : "") + "</ul>" : "");
+      result.hidden = false;
+    });
+  })();
+
+  /* ---------------------------------------------------------
+     4. Finance: period, revenue per month and pricing rates
+     --------------------------------------------------------- */
+  var FINANCE = {
+    month: {
+      label: "Overview • November 2026", revenueLabel: "Revenue this month", revenue: 3482, revenueDelta: "+9% vs October",
+      avg: 6.18, avgDelta: "+0.22 € vs October", paid: 563, awaiting: 12, rto: 84, rtoOrders: 14,
+      chart: { labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"], values: [2140, 2390, 2610, 2980, 3190, 3482] }
+    },
+    quarter: {
+      label: "Overview • September – November 2026", revenueLabel: "Revenue (3 months)", revenue: 9652, revenueDelta: "+35% vs Jun – Aug",
+      avg: 6.05, avgDelta: "+0.31 € vs Jun – Aug", paid: 1596, awaiting: 12, rto: 231, rtoOrders: 38,
+      chart: { labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"], values: [2140, 2390, 2610, 2980, 3190, 3482] }
+    },
+    year: {
+      label: "Overview • 2026", revenueLabel: "Revenue this year", revenue: 25542, revenueDelta: "+31% vs 2025",
+      avg: 5.94, avgDelta: "+0.40 € vs 2025", paid: 4298, awaiting: 12, rto: 612, rtoOrders: 101,
+      chart: { labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
+               values: [1520, 1610, 1780, 1850, 1990, 2140, 2390, 2610, 2980, 3190, 3482] }
+    }
+  };
+
+  (function () {
+    var periodSel = $("#finance-period");
+    var chart = $("[data-revenue-chart]");
+    if (!periodSel || !chart) { return; }
+
+    function set(key, text) { var el = $('[data-fin="' + key + '"]'); if (el) { el.textContent = text; } }
+
+    function drawChart(series) {
+      var max = Math.max.apply(null, series.values);
+      var last = series.values.length - 1;
+      chart.innerHTML = series.values.map(function (value, i) {
+        return '<div class="bar"><span class="num">' + value + '</span><span class="fill' + (i === last ? " orange" : "") +
+          '" data-h="' + (value / max * 100) + '"></span><span class="day">' + series.labels[i] + "</span></div>";
+      }).join("");
+      $all(".fill", chart).forEach(function (f) { f.style.height = f.getAttribute("data-h") + "%"; });
+      chart.setAttribute("aria-label", "Revenue per month: " + series.labels.map(function (l, i) {
+        return l + " " + money(series.values[i], 0);
+      }).join(", "));
+    }
+
+    function render() {
+      var f = FINANCE[periodSel.value];
+      $("[data-finance-label]").textContent = f.label;
+      set("revenue-label", f.revenueLabel);
+      set("revenue", money(f.revenue, 0));
+      set("revenue-delta", f.revenueDelta);
+      set("avg", money(f.avg, 2));
+      set("avg-delta", f.avgDelta);
+      set("paid", String(f.paid));
+      set("awaiting", f.awaiting + " awaiting payment");
+      set("rto", money(f.rto, 0));
+      set("rto-orders", f.rtoOrders + " orders re-weighed");
+      drawChart(f.chart);
+    }
+
+    periodSel.addEventListener("change", render);
+    render();
+  })();
+
+  // Pricing: the example line follows the rates being typed.
+  // Price = Fee_base + km × Rate_km + MAX(kg, m³ × 200) × Rate_kg
   (function () {
     var form = $("#pricing-form");
     if (!form) { return; }
 
+    var EXAMPLE = { km: 4.3, kg: 2.0 };
     var fields = { base: $("#fee-base"), km: $("#rate-km"), kg: $("#rate-kg") };
-    var preview = { km: $("#pv-km"), kg: $("#pv-kg"), m3: $("#pv-m3") };
-    var lines = $("[data-price-lines]");
     var saved = { base: fields.base.value, km: fields.km.value, kg: fields.kg.value };
-
-    function positive(input) {
-      var n = toNumber(input.value);
-      return isNaN(n) || n < 0 ? null : n;
-    }
+    var text = $("[data-example-text]");
+    var total = $("[data-example-total]");
 
     function draw() {
-      var base = positive(fields.base), rkm = positive(fields.km), rkg = positive(fields.kg);
-      var km = positive(preview.km), kg = positive(preview.kg), m3 = positive(preview.m3);
-      if ([base, rkm, rkg, km, kg, m3].indexOf(null) !== -1) {
-        lines.innerHTML = '<li><span>Fill in valid numbers to see the price.</span></li>';
+      var base = toNumber(fields.base.value), rkm = toNumber(fields.km.value), rkg = toNumber(fields.kg.value);
+      if ([base, rkm, rkg].some(function (n) { return isNaN(n) || n <= 0; })) {
+        text.textContent = "Example • " + EXAMPLE.km + " km, " + EXAMPLE.kg.toFixed(1) + " kg charged: fill in the three rates";
+        total.textContent = "—";
         return;
       }
-      var volumetric = m3 * 200;
-      var chargeable = Math.max(kg, volumetric);
-      var distance = km * rkm;
-      var weight = chargeable * rkg;
-      var total = base + distance + weight;
-      lines.innerHTML =
-        "<li><span>Base fee</span><span>" + euro(base) + "</span></li>" +
-        "<li><span>Distance: " + km + " km × " + euro(rkm) + "</span><span>" + euro(distance) + "</span></li>" +
-        "<li><span>Chargeable weight: MAX(" + kg + " kg, " + Number(volumetric.toFixed(2)) + " kg vol.) = " +
-          Number(chargeable.toFixed(2)) + " kg × " + euro(rkg) + "</span><span>" + euro(weight) + "</span></li>" +
-        '<li class="total"><span>Order price</span><span>' + euro(total) + "</span></li>";
+      text.textContent = "Example • " + EXAMPLE.km + " km, " + EXAMPLE.kg.toFixed(1) + " kg charged:  " +
+        base.toFixed(2) + " + " + EXAMPLE.km + " × " + rkm.toFixed(2) + " + " + EXAMPLE.kg.toFixed(1) + " × " + rkg.toFixed(2);
+      total.textContent = money(base + EXAMPLE.km * rkm + EXAMPLE.kg * rkg, 2);
     }
 
-    [fields.base, fields.km, fields.kg, preview.km, preview.kg, preview.m3].forEach(function (input) {
-      input.addEventListener("input", draw);
-    });
+    [fields.base, fields.km, fields.kg].forEach(function (input) { input.addEventListener("input", draw); });
 
-    $("[data-pricing-reset]", form).addEventListener("click", function () {
+    $("[data-pricing-cancel]", form).addEventListener("click", function () {
       fields.base.value = saved.base;
       fields.km.value = saved.km;
       fields.kg.value = saved.kg;
@@ -312,191 +625,11 @@
 
     form.addEventListener("relay:valid", function () {
       saved = { base: fields.base.value, km: fields.km.value, kg: fields.kg.value };
-      $("[data-pricing-updated]").textContent = "Last updated " + today() + " by Rui Almeida";
-      var activity = $(".activity");
-      if (activity) {
-        activity.insertAdjacentHTML("afterbegin",
-          '<li class="row-new"><span class="badge badge-blue">Pricing</span><div><strong>Updated the pricing model</strong><small>' +
-          euro(toNumber(saved.base)) + " base • " + euro(toNumber(saved.km)) + "/km • " + euro(toNumber(saved.kg)) +
-          "/kg</small></div><time>Just now</time></li>");
-      }
+      var d = new Date();
+      $("[data-pricing-updated]").textContent = "Last changed by Rui Almeida on " + today() + " at " +
+        two(d.getHours()) + ":" + two(d.getMinutes());
     });
 
     draw();
-  })();
-
-  /* ---------------------------------------------------------
-     4. Revenue by month (admin dashboard)
-     --------------------------------------------------------- */
-  var SAMPLE_REVENUE = {
-    labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
-    values: [1840.5, 2215.3, 1962.8, 2630.1, 2984.4, 3122.7]
-  };
-
-  (function () {
-    var box = $("[data-revenue-chart]");
-    if (!box) { return; }
-    var max = Math.max.apply(null, SAMPLE_REVENUE.values);
-    var total = SAMPLE_REVENUE.values.reduce(function (a, b) { return a + b; }, 0);
-
-    box.innerHTML = SAMPLE_REVENUE.values.map(function (value, i) {
-      var top = value === max ? " orange" : "";
-      return '<div class="bar"><span class="num">€' + Math.round(value) + '</span><span class="fill' + top +
-        '" data-h="' + (value / max * 100) + '"></span><span class="day">' + SAMPLE_REVENUE.labels[i] + "</span></div>";
-    }).join("");
-    $all(".fill", box).forEach(function (f) { f.style.height = f.getAttribute("data-h") + "%"; });
-    box.setAttribute("aria-label", "Revenue by month: " + SAMPLE_REVENUE.labels.map(function (l, i) {
-      return l + " " + euro(SAMPLE_REVENUE.values[i]);
-    }).join(", "));
-
-    var n = SAMPLE_REVENUE.values.length;
-    var last = SAMPLE_REVENUE.values[n - 1], prev = SAMPLE_REVENUE.values[n - 2];
-    var kpi = $("[data-revenue-month]");
-    if (kpi) { kpi.textContent = euro(last); }
-    var delta = $("[data-revenue-delta]");
-    if (delta) {
-      var pct = (last - prev) / prev * 100;
-      delta.textContent = (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "% vs " + SAMPLE_REVENUE.labels[n - 2];
-    }
-    var totalEl = $("[data-revenue-total]");
-    if (totalEl) { totalEl.textContent = "Last 6 months: " + euro(total); }
-  })();
-
-  /* ---------------------------------------------------------
-     5. CSV export / import (admin dashboard)
-     Column names follow the database (snake_case). They are
-     final only once the schema is (01_schema.sql).
-     --------------------------------------------------------- */
-  var CSV_COLUMNS = {
-    users:    ["name", "username", "email", "phone", "nif", "password"],
-    couriers: ["name", "username", "email", "phone", "nif", "password", "driver_license"],
-    staff:    ["name", "username", "email", "phone", "nif", "password"],
-    vehicles: ["plate", "vehicle_type", "courier_username", "insurance_expiry", "inspection_expiry"],
-    orders:   ["client_username", "origin_lat", "origin_lng", "destination_lat", "destination_lng", "weight_kg", "volume_m3"]
-  };
-
-  var SAMPLE_EXPORT = {
-    users: [
-      ["Ana Martins", "ana.martins", "ana.martins@mail.pt", "+351 912 000 111", "245 000 111"],
-      ["Luís Rocha", "luis.rocha", "luis.rocha@mail.pt", "+351 913 000 222", "236 000 222"]
-    ],
-    couriers: [
-      ["João Silva", "joao.silva", "joao.silva@mail.pt", "+351 914 000 333", "227 000 333", "P-1234567"],
-      ["Carla Nunes", "carla.nunes", "carla.nunes@mail.pt", "+351 915 000 444", "218 000 444", "P-7654321"]
-    ],
-    vehicles: [
-      ["45-ZZ-11", "Moto", "joao.silva", "2027-03-10", "2027-01-22"],
-      ["90-TT-21", "Van", "carla.nunes", "2027-05-02", "2026-12-15"]
-    ],
-    orders: [
-      ["ana.martins", "41.1780", "-8.5980", "41.1496", "-8.6110", "4.5", "0.03"],
-      ["luis.rocha", "41.1579", "-8.6291", "41.1621", "-8.5833", "1.2", "0.01"]
-    ]
-  };
-
-  function csvCell(value) {
-    var s = String(value == null ? "" : value);
-    return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }
-
-  // small CSV reader: handles quoted cells, "" inside quotes, , or ; separators
-  function parseCsv(text) {
-    var firstLine = text.split(/\r?\n/)[0] || "";
-    var sep = firstLine.split(";").length > firstLine.split(",").length ? ";" : ",";
-    var rows = [], row = [], cell = "", quoted = false;
-    for (var i = 0; i < text.length; i += 1) {
-      var c = text[i];
-      if (quoted) {
-        if (c === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
-        else if (c === '"') { quoted = false; }
-        else { cell += c; }
-      } else if (c === '"') { quoted = true; }
-      else if (c === sep) { row.push(cell); cell = ""; }
-      else if (c === "\n" || c === "\r") {
-        if (c === "\r" && text[i + 1] === "\n") { i += 1; }
-        row.push(cell); cell = "";
-        if (row.join("").trim() !== "") { rows.push(row); }
-        row = [];
-      } else { cell += c; }
-    }
-    row.push(cell);
-    if (row.join("").trim() !== "") { rows.push(row); }
-    return rows;
-  }
-
-  (function () {
-    var exportBtn = $("[data-csv-export]");
-    if (exportBtn) {
-      exportBtn.addEventListener("click", function () {
-        var entity = $("#csv-export-entity").value;
-        // passwords are never exported: they are stored encrypted
-        var cols = CSV_COLUMNS[entity].filter(function (c) { return c !== "password"; });
-        var data = entity === "staff"
-          ? SAMPLE_STAFF.map(function (s) { return [s.name, s.username, s.email, s.phone, s.nif]; })
-          : SAMPLE_EXPORT[entity];
-        if (entity === "staff") { cols = cols.concat(["status"]); data = data.map(function (r, i) { return r.concat([SAMPLE_STAFF[i].status]); }); }
-        var csv = [cols].concat(data).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
-        var blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
-        var a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "relay-" + entity + "-" + today().split("/").reverse().join("-") + ".csv";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-        $("[data-csv-export-status]").textContent = "✓ " + a.download + " downloaded (" + data.length + " rows, passwords never exported).";
-      });
-    }
-
-    var form = $("#csv-import-form");
-    if (!form || !V) { return; }
-    var fileInput = $("#csv-file");
-    var previewBox = $("[data-csv-preview]");
-
-    V.addRule(form, function () {
-      var f = fileInput.files[0];
-      if (!f) { return []; }
-      if (!/\.csv$/i.test(f.name)) { return [{ el: fileInput, message: "Choose a .csv file" }]; }
-      if (f.size > 2 * 1024 * 1024) { return [{ el: fileInput, message: "The file is larger than 2 MB" }]; }
-      return [];
-    });
-
-    form.addEventListener("relay:valid", function (e) {
-      e.detail.message = null; // the result is shown when the file has been read
-      var entity = $("#csv-import-entity").value;
-      var expected = CSV_COLUMNS[entity];
-      var reader = new FileReader();
-      reader.onload = function () {
-        var rows = parseCsv(String(reader.result).replace(/^﻿/, ""));
-        var header = (rows.shift() || []).map(function (h) { return h.trim().toLowerCase(); });
-        var missing = expected.filter(function (c) { return header.indexOf(c) === -1; });
-        var problems = [];
-        if (missing.length) { problems.push("Missing columns: " + missing.join(", ")); }
-        if (!rows.length) { problems.push("The file has no data lines."); }
-        rows.forEach(function (r, i) {
-          if (r.length !== header.length) { problems.push("Line " + (i + 2) + " has " + r.length + " cells, expected " + header.length + "."); }
-        });
-
-        if (problems.length) {
-          V.showAlert(form, "error", "<strong>Nothing was imported.</strong> " +
-            problems.slice(0, 5).map(escapeHtml).join("<br>") + (problems.length > 5 ? "<br>…and " + (problems.length - 5) + " more." : ""));
-          previewBox.innerHTML = "";
-          return;
-        }
-
-        V.showAlert(form, "success", "✓ " + rows.length + " " + entity +
-          " line(s) checked. They will be saved in one transaction once the server import is connected.");
-        var shown = rows.slice(0, 5);
-        previewBox.innerHTML = '<div class="table-wrap"><table class="table"><thead><tr>' +
-          header.map(function (h) { return "<th>" + escapeHtml(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-          shown.map(function (r) {
-            return "<tr>" + r.map(function (c, i) {
-              return "<td>" + (header[i] === "password" ? "••••••" : escapeHtml(c)) + "</td>";
-            }).join("") + "</tr>";
-          }).join("") + "</tbody></table></div>" +
-          (rows.length > shown.length ? '<p class="mt-6 text-muted">Showing 5 of ' + rows.length + " lines.</p>" : "");
-      };
-      reader.readAsText(fileInput.files[0]);
-    });
   })();
 })();

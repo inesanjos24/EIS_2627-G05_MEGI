@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Admin area: staff accounts waiting for validation and recent activity.">
+  <meta name="description" content="Admin area: staff accounts waiting for validation and the full list of staff, with deactivate and reactivate.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
-  <title>Admin panel - Relay</title>
+  <title>Staff management - Relay</title>
   <link rel="icon" href="data:,">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,9 +24,9 @@
         <span class="logo-text">Re<span>lay</span></span>
       </a>
       <nav class="side-nav">
-        <a href="admin-panel.html" class="active">Admin panel</a>
-        <a href="admin-staff.html">Staff</a>
+        <a href="admin-panel.html" class="active">Staff management</a>
         <a href="admin-dashboard.html">Operational dashboard</a>
+        <a href="admin-finance.html">Finance</a>
         <a href="admin-profile.html">Profile</a>
       </nav>
       <a href="login.html" class="logout">← Log out</a>
@@ -35,10 +35,9 @@
     <div class="main">
       <!-- Top bar -->
       <header class="topbar">
-        <h1>Admin panel</h1>
+        <h1>Staff management</h1>
         <div class="user-box">
-          <!-- admin.js keeps this number in step with the table below -->
-          <span class="alerts-pill" data-pending-pill="#pending-staff tr[data-pending]">3 pending staff</span>
+          <span class="alerts-pill">3 alerts</span>
           <span class="avatar"></span>
           <span class="who"><strong>Rui Almeida</strong><small>Admin</small></span>
         </div>
@@ -46,26 +45,26 @@
 
       <main class="content">
         <section class="grid-4">
-          <article class="card kpi"><small>Pending staff</small><p class="value" data-count="#pending-staff tr[data-pending]">3</p></article>
-          <article class="card kpi"><small>Active staff</small><p class="value">8</p><p class="sub"><a class="link" href="admin-staff.html">Manage staff →</a></p></article>
-          <article class="card kpi"><small>Active couriers</small><p class="value">45</p></article>
-          <article class="card kpi"><small>Clients</small><p class="value">320</p></article>
+          <article class="card kpi highlight"><small>Pending staff</small><p class="value" data-count="#pending-staff tr[data-pending]">3</p></article>
+          <article class="card kpi"><small>Active staff</small><p class="value" data-staff-count="active">6</p></article>
+          <article class="card kpi"><small>Deactivated staff</small><p class="value" data-staff-count="deactivated">1</p></article>
+          <article class="card kpi"><small>Validations this month</small><p class="value" data-validations>57</p></article>
         </section>
 
         <!-- Forum (Staff account, 13/10): staff create their own account;
-             it stays on hold until the administrator validates it. -->
+             it stays on hold until the administrator validates it.
+             Oldest request first. -->
         <section class="card">
           <h2 class="card-title">Staff pending validation</h2>
-          <p class="card-sub">Staff members created these accounts themselves. They stay on hold until you validate them.</p>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Name</th><th>Work email</th><th>Phone</th><th>NIF</th><th>Request date</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Name</th><th>Work email</th><th>Phone</th><th>Request date</th><th>Actions</th></tr></thead>
               <tbody id="pending-staff">
-                <tr data-pending data-name="Ricardo Pinto"><td>Ricardo Pinto</td><td>ricardo.pinto@relay.pt</td><td>+351 913 222 111</td><td>245 111 908</td><td>22/10/2026</td>
+                <tr data-pending data-name="Joana Reis" data-email="joana.reis@relay.pt"><td>Joana Reis</td><td>joana.reis@relay.pt</td><td>+351 913 222 111</td><td>29/09/2026</td>
                   <td><div class="actions"><button type="button" class="btn btn-sm btn-primary" data-decision="Validated">✓ Validate</button><button type="button" class="btn btn-sm btn-danger" data-decision="Rejected">✕ Reject</button></div></td></tr>
-                <tr data-pending data-name="Bruno Dias"><td>Bruno Dias</td><td>bruno.dias@relay.pt</td><td>+351 926 444 555</td><td>236 777 120</td><td>24/10/2026</td>
+                <tr data-pending data-name="Bruno Dias" data-email="bruno.dias@relay.pt"><td>Bruno Dias</td><td>bruno.dias@relay.pt</td><td>+351 926 444 555</td><td>01/10/2026</td>
                   <td><div class="actions"><button type="button" class="btn btn-sm btn-primary" data-decision="Validated">✓ Validate</button><button type="button" class="btn btn-sm btn-danger" data-decision="Rejected">✕ Reject</button></div></td></tr>
-                <tr data-pending data-name="Sofia Mendes"><td>Sofia Mendes</td><td>sofia.mendes@relay.pt</td><td>+351 917 888 999</td><td>212 340 556</td><td>26/10/2026</td>
+                <tr data-pending data-name="Sofia Mendes" data-email="sofia.mendes@relay.pt"><td>Sofia Mendes</td><td>sofia.mendes@relay.pt</td><td>+351 917 888 999</td><td>03/10/2026</td>
                   <td><div class="actions"><button type="button" class="btn btn-sm btn-primary" data-decision="Validated">✓ Validate</button><button type="button" class="btn btn-sm btn-danger" data-decision="Rejected">✕ Reject</button></div></td></tr>
               </tbody>
             </table>
@@ -73,89 +72,47 @@
           <p class="empty-note mt-12" data-pending-empty hidden>No staff accounts waiting for validation.</p>
         </section>
 
-        <!-- Sprint 2 (section 5): the administrator defines the order price
-             through the base fee, the rate per km and the rate per kg. -->
-        <form class="card" id="pricing-form" action="admin-panel.html" method="post" data-keep-values data-success="Pricing updated. New orders and quotes use these rates.">
+        <!-- Feedback 25/11 + Figma: full history of the staff accounts.
+             Deactivate keeps the account (it can't sign in) and Reactivate
+             turns it back on. Alphabetical order, 10 per page. -->
+        <section class="card">
           <div class="card-head">
-            <h2 class="card-title">Pricing model</h2>
-            <small class="text-muted text-sm" data-pricing-updated>Last updated 02/11/2026 by Rui Almeida</small>
+            <h2 class="card-title">All staff</h2>
+            <select class="select select-status" id="staff-status" aria-label="Filter by status">
+              <option value="all">Status: All</option>
+              <option value="active">Status: Active</option>
+              <option value="deactivated">Status: Deactivated</option>
+            </select>
           </div>
-          <p class="card-sub">Price = Base fee + (Distance km × Rate per km) + (Chargeable weight kg × Rate per kg). Values must be greater than 0.</p>
-          <div class="pricing-grid">
-            <div>
-              <div class="form-grid cols-3">
-                <div class="field">
-                  <label class="label" for="fee-base">Base fee *</label>
-                  <div class="input-wrap">
-                    <input class="input" id="fee-base" name="fee_base" inputmode="decimal" value="2.50" data-number data-gt="0" data-min="0" data-max="1000" required>
-                    <span class="suffix">€</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label class="label" for="rate-km">Rate per km *</label>
-                  <div class="input-wrap">
-                    <input class="input" id="rate-km" name="rate_km" inputmode="decimal" value="0.40" data-number data-gt="0" data-min="0" data-max="100" required>
-                    <span class="suffix">€/km</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label class="label" for="rate-kg">Rate per kg *</label>
-                  <div class="input-wrap">
-                    <input class="input" id="rate-kg" name="rate_kg" inputmode="decimal" value="0.30" data-number data-gt="0" data-min="0" data-max="100" required>
-                    <span class="suffix">€/kg</span>
-                  </div>
-                </div>
-              </div>
-              <p class="formula">Chargeable weight = <code>MAX(actual weight, volume m³ × 200)</code>. Orders already paid keep the price they were charged.</p>
-              <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Save rates</button>
-                <button type="button" class="btn btn-ghost" data-pricing-reset>Undo changes</button>
-              </div>
-            </div>
-
-            <!-- live preview with an example shipment (spec example: €9.70) -->
-            <div class="price-preview" aria-live="polite">
-              <h3>Price preview</h3>
-              <div class="form-grid cols-3">
-                <div class="field">
-                  <label class="label" for="pv-km">Distance</label>
-                  <div class="input-wrap"><input class="input white" id="pv-km" inputmode="decimal" value="15" aria-describedby="pv-help"><span class="suffix">km</span></div>
-                </div>
-                <div class="field">
-                  <label class="label" for="pv-kg">Weight</label>
-                  <div class="input-wrap"><input class="input white" id="pv-kg" inputmode="decimal" value="3"><span class="suffix">kg</span></div>
-                </div>
-                <div class="field">
-                  <label class="label" for="pv-m3">Volume</label>
-                  <div class="input-wrap"><input class="input white" id="pv-m3" inputmode="decimal" value="0.02"><span class="suffix">m³</span></div>
-                </div>
-              </div>
-              <ul class="price-lines" data-price-lines></ul>
-              <p class="formula" id="pv-help">Try any shipment: the preview isn't saved.</p>
-            </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Name</th><th>Work email</th><th>Member since</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="staff-body"></tbody>
+            </table>
           </div>
-        </form>
-
-        <section class="grid-main-side">
-          <section class="card">
-            <h2 class="card-title">Recent activity</h2>
-            <ul class="activity">
-              <li><span class="badge badge-green">Validated</span><div><strong>Validated staff account</strong><small>Hugo Reis</small></div><time>Yesterday, 17:02</time></li>
-              <li><span class="badge badge-red">Rejected</span><div><strong>Rejected staff request</strong><small>Ivo Pires (not a Relay employee)</small></div><time>20/10/2026</time></li>
-              <li><span class="badge badge-blue">Profile</span><div><strong>Updated personal information</strong><small>Rui Almeida</small></div><time>15/10/2026</time></li>
-              <li><span class="badge badge-green">Validated</span><div><strong>Validated staff account</strong><small>Marta Costa</small></div><time>29/09/2026</time></li>
-            </ul>
-          </section>
-
-          <section class="card">
-            <h2 class="card-title">Operational dashboard</h2>
-            <p class="mt-n6 card-sub">View system KPIs: users, orders, routes and vehicles.</p>
-            <a href="admin-dashboard.html" class="btn btn-orange">Open dashboard →</a>
-          </section>
+          <p class="empty-note mt-12" data-staff-empty hidden>No staff accounts with this status.</p>
+          <nav class="pager" data-staff-pager aria-label="Pages" hidden></nav>
         </section>
       </main>
     </div>
   </div>
+
+  <!-- Pop-up: confirm deactivation -->
+  <dialog class="modal modal-sm" id="deactivate-staff" aria-labelledby="deactivate-staff-title">
+    <div class="modal-head">
+      <span class="modal-icon danger" aria-hidden="true">⊘</span>
+      <div>
+        <h2 id="deactivate-staff-title">Deactivate account?</h2>
+        <p data-deactivate-sub></p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <p class="text-14">This person will no longer be able to sign in. Their data and history are kept, and you can reactivate the account at any time.</p>
+    <div class="form-actions modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+      <button type="button" class="btn btn-danger" data-confirm-deactivate>⊘ Deactivate</button>
+    </div>
+  </dialog>
 
   <script src="js/data.js"></script>
   <script src="js/validation.js"></script>

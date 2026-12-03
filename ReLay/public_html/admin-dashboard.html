@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Admin area: operational KPI dashboard - users, orders, routes and vehicles.">
+  <meta name="description" content="Admin operational dashboard: users, orders, routes and vehicles, with CSV import and export.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
   <title>Operational dashboard - Relay</title>
   <link rel="icon" href="data:,">
@@ -24,9 +24,9 @@
         <span class="logo-text">Re<span>lay</span></span>
       </a>
       <nav class="side-nav">
-        <a href="admin-panel.html">Admin panel</a>
-        <a href="admin-staff.html">Staff</a>
+        <a href="admin-panel.html">Staff management</a>
         <a href="admin-dashboard.html" class="active">Operational dashboard</a>
+        <a href="admin-finance.html">Finance</a>
         <a href="admin-profile.html">Profile</a>
       </nav>
       <a href="login.html" class="logout">← Log out</a>
@@ -37,7 +37,7 @@
       <header class="topbar">
         <h1>Operational dashboard</h1>
         <div class="user-box">
-          <span class="alerts-pill">3 pending staff</span>
+          <span class="alerts-pill">3 alerts</span>
           <span class="avatar"></span>
           <span class="who"><strong>Rui Almeida</strong><small>Admin</small></span>
         </div>
@@ -45,36 +45,35 @@
 
       <main class="content">
         <div class="m-0 card-head">
-          <p class="text-muted text-14 fw-500">Overview • operational KPIs</p>
-          <select class="select select-period" id="period" name="period" aria-label="Period">
-            <option value="7d">Period: Last 7 days</option>
-            <option value="30d">Period: Last 30 days</option>
-            <option value="year">Period: This year</option>
-          </select>
+          <p class="text-muted text-14 fw-500" data-period-label>Overview • last 7 days</p>
+          <div class="head-actions">
+            <button type="button" class="btn btn-outline btn-head" data-open-csv>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>
+              Import / Export CSV
+            </button>
+            <!-- app.js redraws "Deliveries per day" when this changes -->
+            <select class="select select-period" id="period" name="period" aria-label="Period">
+              <option value="7d">Period: Last 7 days</option>
+              <option value="30d">Period: Last 30 days</option>
+              <option value="year">Period: This year</option>
+            </select>
+          </div>
         </div>
 
-        <!-- Users -->
+        <!-- Users and vehicles -->
         <section class="grid-4" aria-label="Users and vehicles">
           <article class="card kpi"><small><span class="dot"></span>Clients</small><p class="value">320</p><p class="sub text-green">+12 this week</p></article>
-          <article class="card kpi"><small><span class="dot"></span>Active couriers</small><p class="value">45</p><p class="sub">+3 pending Staff validation</p></article>
-          <article class="card kpi"><small><span class="dot gray"></span>Staff</small><p class="value">8</p><p class="sub">3 pending Admin validation</p></article>
-          <article class="card kpi"><small><span class="dot orange"></span>Approved vehicles</small><p class="value">62</p><p class="sub">see document compliance below</p></article>
+          <article class="card kpi"><small><span class="dot"></span>Couriers</small><p class="value">45</p><p class="sub text-green">+3 this week</p></article>
+          <article class="card kpi"><small><span class="dot gray"></span>Staff</small><p class="value">6</p><p class="sub text-green">3 pending</p></article>
+          <article class="card kpi"><small><span class="dot orange"></span>Approved vehicles</small><p class="value">62</p><p class="sub text-green">4 with expiring docs</p></article>
         </section>
 
         <!-- Orders and routes -->
         <section class="grid-4" aria-label="Orders and routes">
           <article class="card kpi"><small><span class="dot"></span>Orders today</small><p class="value">58</p><p class="sub text-green">+8% vs yesterday</p></article>
-          <article class="card kpi"><small><span class="dot"></span>Active routes</small><p class="value">12</p><p class="sub">5 consolidated (multi-order)</p></article>
+          <article class="card kpi"><small><span class="dot"></span>Active routes</small><p class="value">12</p><p class="sub text-green">5 consolidated</p></article>
           <article class="card kpi"><small><span class="dot gray"></span>% completed</small><p class="value">92%</p><p class="sub text-green">+2 p.p.</p></article>
           <article class="card kpi"><small><span class="dot gray"></span>% cancelled</small><p class="value">4%</p><p class="sub text-green">−1 p.p.</p></article>
-        </section>
-
-        <!-- Sprint 2 (section 6): revenue, delivery speed and RTO incidents -->
-        <section class="grid-4" aria-label="Revenue and incidents">
-          <article class="card kpi highlight"><small>Revenue this month</small><p class="value" data-revenue-month>€0</p><p class="sub" data-revenue-delta></p></article>
-          <article class="card kpi"><small><span class="dot"></span>Orders in transit</small><p class="value">20</p><p class="sub">8 In Progress • 12 Initiated</p></article>
-          <article class="card kpi"><small><span class="dot gray"></span>Avg. delivery time</small><p class="value">47 min</p><p class="sub">from pickup to e-POD</p></article>
-          <article class="card kpi"><small><span class="dot orange"></span>RTO rate</small><p class="value red">2.1%</p><p class="sub">7 of 334 orders re-weighed into Return to Origin</p></article>
         </section>
 
         <section class="grid-main-side">
@@ -87,18 +86,19 @@
           <section class="card">
             <h2 class="card-title">Orders by status</h2>
             <div class="donut-wrap">
-              <div class="donut" role="img" aria-label="Completed 62%, In Progress 20%, Initiated 12%, Cancelled 6%"></div>
+              <div class="donut donut-orders" role="img" aria-label="Completed 58%, In Progress 18%, Initiated 10%, Pending 8%, Cancelled 6%"></div>
               <ul class="donut-legend">
-                <li><span class="legend-dot green"></span>Completed &nbsp;62%</li>
-                <li><span class="legend-dot blue"></span>In Progress &nbsp;20%</li>
-                <li><span class="legend-dot blue-light"></span>Initiated &nbsp;12%</li>
+                <li><span class="legend-dot green"></span>Completed &nbsp;58%</li>
+                <li><span class="legend-dot blue"></span>In Progress &nbsp;18%</li>
+                <li><span class="legend-dot blue-light"></span>Initiated &nbsp;10%</li>
+                <li><span class="legend-dot amber"></span>Pending &nbsp;8%</li>
                 <li><span class="legend-dot red"></span>Cancelled &nbsp;6%</li>
               </ul>
             </div>
           </section>
         </section>
 
-        <section class="grid-3">
+        <section class="grid-side-main">
           <section class="card">
             <h2 class="card-title">Vehicles by type</h2>
             <ul class="hbars">
@@ -110,100 +110,91 @@
           </section>
 
           <section class="card">
-            <h2 class="card-title">Document compliance</h2>
-            <p class="card-sub">Approved vehicles in the sample data, by insurance / inspection status today (alert window: 3 days).</p>
-            <ul class="hbars" data-render="compliance"></ul>
-          </section>
-
-          <section class="card">
-            <h2 class="card-title">Routes by status</h2>
+            <h2 class="card-title">Top couriers this month</h2>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Status</th><th>Routes</th></tr></thead>
+                <thead><tr><th>Courier</th><th>Deliveries</th><th>% on time</th></tr></thead>
                 <tbody>
-                  <tr><td><span class="badge badge-blue">Initiated</span></td><td>4</td></tr>
-                  <tr><td><span class="badge badge-blue">In Progress</span></td><td>8</td></tr>
-                  <tr><td><span class="badge badge-green">Completed today</span></td><td>46</td></tr>
-                  <tr><td><span class="badge badge-red">Cancelled today</span></td><td>2</td></tr>
+                  <tr><td>João Silva</td><td>128</td><td>97%</td></tr>
+                  <tr><td>Marta Lopes</td><td>112</td><td>95%</td></tr>
+                  <tr><td>Rui Costa</td><td>98</td><td>93%</td></tr>
                 </tbody>
               </table>
             </div>
           </section>
         </section>
-
-        <section class="card">
-          <h2 class="card-title">Top couriers this month</h2>
-          <div class="table-wrap">
-            <table class="table">
-              <thead><tr><th>Courier</th><th>Deliveries</th><th>% on time</th><th>Main vehicle</th></tr></thead>
-              <tbody>
-                <tr><td>João Silva</td><td>128</td><td>97%</td><td>Moto • 45-ZZ-11</td></tr>
-                <tr><td>Carla Nunes</td><td>112</td><td>95%</td><td>Van • 90-TT-21</td></tr>
-                <tr><td>Marta Lopes</td><td>98</td><td>93%</td><td>Van • 12-QR-34</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Revenue by month</h2>
-            <small class="text-muted text-sm" data-revenue-total></small>
-          </div>
-          <!-- bars drawn by admin.js -->
-          <div class="bars bars-money" role="img" data-revenue-chart aria-label="Revenue by month"></div>
-        </section>
-
-        <!-- Sprint 2 (section 6): seed the system from .csv files and export the same data -->
-        <section class="card" id="csv">
-          <h2 class="card-title">Data import / export (CSV)</h2>
-          <p class="card-sub">Export users, vehicles, orders or staff to a .csv file, or import a .csv file to add them. An import is all-or-nothing: if one line has an error, nothing is saved.</p>
-          <div class="csv-grid">
-            <div>
-              <h3>Export</h3>
-              <div class="field">
-                <label class="label" for="csv-export-entity">Data to export</label>
-                <select class="select bg-white" id="csv-export-entity">
-                  <option value="users">Users (clients)</option>
-                  <option value="couriers">Couriers</option>
-                  <option value="staff">Staff</option>
-                  <option value="vehicles">Vehicles</option>
-                  <option value="orders">Orders</option>
-                </select>
-              </div>
-              <div class="form-actions">
-                <button type="button" class="btn btn-primary" data-csv-export>Download .csv</button>
-              </div>
-              <p class="mt-10 text-sm text-muted" data-csv-export-status aria-live="polite"></p>
-            </div>
-
-            <form id="csv-import-form" method="post" data-keep-values>
-              <h3>Import</h3>
-              <div class="field">
-                <label class="label" for="csv-import-entity">Data to import *</label>
-                <select class="select bg-white" id="csv-import-entity" name="entity" required>
-                  <option value="">Select</option>
-                  <option value="users">Users (clients)</option>
-                  <option value="couriers">Couriers</option>
-                  <option value="staff">Staff</option>
-                  <option value="vehicles">Vehicles</option>
-                  <option value="orders">Orders</option>
-                </select>
-              </div>
-              <label class="dropzone mt-12">
-                <input type="file" id="csv-file" name="file" accept=".csv,text/csv" required>
-                <span class="dz-text"><strong>Choose a .csv file</strong><small>First line = column names • max 2 MB</small></span>
-              </label>
-              <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Check and import</button>
-              </div>
-              <div class="csv-preview" data-csv-preview></div>
-            </form>
-          </div>
-        </section>
       </main>
     </div>
   </div>
+
+  <!-- Pop-up: Import / Export CSV (Sprint 2, section 6) -->
+  <dialog class="modal" id="csv-dialog" aria-labelledby="csv-title">
+    <div class="modal-head">
+      <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></span>
+      <div>
+        <h2 id="csv-title">Import / Export CSV</h2>
+        <p data-csv-sub>Uses the period selected on the dashboard</p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Import or export">
+      <button type="button" role="tab" id="tab-export" aria-controls="csv-export" aria-selected="true" data-tab="export">Export</button>
+      <button type="button" role="tab" id="tab-import" aria-controls="csv-import" aria-selected="false" data-tab="import" tabindex="-1">Import</button>
+    </div>
+
+    <!-- Export -->
+    <form id="csv-export" role="tabpanel" aria-labelledby="tab-export" method="post" data-no-alert>
+      <div class="field">
+        <label class="label" for="export-entity">Data *</label>
+        <select class="select bg-white" id="export-entity" name="entity" required>
+          <option value="users">Users</option>
+          <option value="staff">Staff</option>
+          <option value="couriers">Couriers</option>
+          <option value="vehicles">Vehicles</option>
+          <option value="orders" selected>Orders</option>
+        </select>
+      </div>
+      <div class="form-grid mt-12">
+        <div class="field">
+          <label class="label" for="export-from">From</label>
+          <input class="input" type="date" id="export-from" name="from">
+        </div>
+        <div class="field">
+          <label class="label" for="export-to">To</label>
+          <input class="input" type="date" id="export-to" name="to">
+        </div>
+      </div>
+      <p class="hint-line">Options: Users, Staff, Couriers, Vehicles, Orders. Dates filter by creation date (optional).</p>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">↓ Download CSV</button>
+      </div>
+      <p class="text-sm text-muted mt-10" data-export-status aria-live="polite"></p>
+    </form>
+
+    <!-- Import -->
+    <form id="csv-import" role="tabpanel" aria-labelledby="tab-import" method="post" data-no-alert hidden>
+      <div class="field">
+        <label class="label" for="import-entity">Data *</label>
+        <select class="select bg-white" id="import-entity" name="entity" required>
+          <option value="users">Users</option>
+          <option value="staff">Staff</option>
+          <option value="couriers">Couriers</option>
+          <option value="vehicles" selected>Vehicles</option>
+          <option value="orders">Orders</option>
+        </select>
+      </div>
+      <button type="button" class="btn-link template-link" data-csv-template>Download the Vehicles template (.csv)</button>
+      <label class="dropzone mt-12">
+        <input type="file" id="csv-file" name="file" accept=".csv,text/csv" required>
+        <span class="dz-text"><strong>Choose a .csv file</strong><small>or drop it here • first line = column names</small></span>
+      </label>
+      <div class="import-result" data-import-result aria-live="polite" hidden></div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Import CSV</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="js/data.js"></script>
   <script src="js/validation.js"></script>
