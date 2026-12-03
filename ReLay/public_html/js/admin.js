@@ -205,13 +205,7 @@
           var badge = validated ? "badge-green" : "badge-red";
           row.removeAttribute("data-pending");
           cell.innerHTML = '<span class="badge ' + badge + '">' + (validated ? "✓ " : "✕ ") + word + "</span>";
-          var activity = $(".activity");
-          if (activity) {
-            activity.insertAdjacentHTML("afterbegin",
-              '<li class="row-new"><span class="badge ' + badge + '">' + word + "</span><div><strong>" +
-              (validated ? "Validated staff account" : "Rejected staff request") + "</strong><small>" +
-              escapeHtml(row.getAttribute("data-name")) + "</small></div><time>Just now</time></li>");
-          }
+          loadActivity();   // the server wrote the line in admin_activity
           showCounts(res.counts);
           recount();
           if (validated) { document.dispatchEvent(new CustomEvent("relay:staff-changed", { detail: { id: res.staff.id } })); }
@@ -244,6 +238,59 @@
       }, 0);
     }, true);
   }
+
+  /* ---------------------------------------------------------
+     Recent activity (Profile) — api/admin-activity.php.
+     Without js/api.js the lines written in the HTML stay.
+     --------------------------------------------------------- */
+  var ACTIVITY = {
+    staff_validated:   { badge: "badge-green", label: "Validated",   title: "Validated staff account" },
+    staff_rejected:    { badge: "badge-red",   label: "Rejected",    title: "Rejected staff request" },
+    staff_deactivated: { badge: "badge-red",   label: "Deactivated", title: "Deactivated staff account" },
+    staff_reactivated: { badge: "badge-green", label: "Reactivated", title: "Reactivated staff account" },
+    pricing_updated:   { badge: "badge-amber", label: "Pricing",     title: "Updated pricing rates" },
+    profile_updated:   { badge: "badge-blue",  label: "Profile",     title: "Updated personal information" },
+    csv_imported:      { badge: "badge-gray",  label: "CSV",         title: "Imported CSV" },
+    csv_exported:      { badge: "badge-gray",  label: "CSV",         title: "Exported CSV" }
+  };
+
+  // "2026-12-03T10:24:00" -> "Today, 10:24" / "Yesterday, 17:02" / "29/09/2026"
+  function whenShort(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(iso || "");
+    if (!m) { return ""; }
+    var day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var now = new Date();
+    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var diff = Math.round((todayStart - day) / 86400000);
+    if (diff === 0) { return "Today, " + m[4] + ":" + m[5]; }
+    if (diff === 1) { return "Yesterday, " + m[4] + ":" + m[5]; }
+    return m[3] + "/" + m[2] + "/" + m[1];
+  }
+
+  function activityLine(a) {
+    var kind = ACTIVITY[a.action] || { badge: "badge-gray", label: "Admin", title: a.action };
+    // who or what it was about: the staff member, else the details, else the admin
+    var about = a.target_name || (a.action === "profile_updated" ? a.admin_name : a.details) || a.admin_name || "";
+    return '<li><span class="badge ' + kind.badge + '">' + kind.label + "</span><div><strong>" + escapeHtml(kind.title) +
+      "</strong><small>" + escapeHtml(about) + '</small></div><time datetime="' + escapeHtml(a.created_at) + '">' +
+      whenShort(a.created_at) + "</time></li>";
+  }
+
+  var activityList = $(".activity");
+  function loadActivity() {
+    if (!USE_API || !activityList) { return; }
+    api("get", "api/admin-activity.php?limit=4").then(function (list) {
+      activityList.innerHTML = list.map(activityLine).join("") ||
+        '<li class="text-muted text-13">No activity yet.</li>';
+      // the newest line is highlighted when it was just added
+      if (list[0] && Date.now() - new Date(list[0].created_at).getTime() < 60000) {
+        activityList.firstElementChild.classList.add("row-new");
+      }
+    }).catch(function () {
+      activityList.innerHTML = '<li class="text-red text-13">Could not load the recent activity.</li>';
+    });
+  }
+  loadActivity();
 
   // Where "All staff" gets its rows: the API or SAMPLE_STAFF.
   // load() resolves with {items, total, page, pages, counts}.
