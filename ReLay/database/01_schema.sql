@@ -27,10 +27,12 @@ DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS order_statuses;
 DROP TABLE IF EXISTS products;
 DROP TABLE IF EXISTS product_categories;
+DROP TABLE IF EXISTS vehicle_documents;
 DROP TABLE IF EXISTS vehicles;
 DROP TABLE IF EXISTS vehicle_statuses;
 DROP TABLE IF EXISTS vehicle_types;
 DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS courier_documents;
 DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS account_statuses;
 DROP TABLE IF EXISTS roles;
@@ -63,8 +65,8 @@ CREATE TABLE users (
   nif             CHAR(9)      NOT NULL,            -- digits only, no spaces
   password_hash   VARCHAR(255) NOT NULL,
   photo_file      VARCHAR(255) NULL,
-  driver_license  VARCHAR(20)  NULL,                -- couriers only
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  terms_accepted_at DATETIME   NULL,
   validated_at    DATETIME     NULL,
   validated_by    INT UNSIGNED NULL,
   status_since    DATETIME     NULL,
@@ -78,6 +80,31 @@ CREATE TABLE users (
   CONSTRAINT fk_users_validated_by FOREIGN KEY (validated_by) REFERENCES users (id),
   CONSTRAINT ck_users_nif   CHECK (nif REGEXP '^[0-9]{9}$'),
   CONSTRAINT ck_users_email CHECK (email LIKE '%_@_%._%')
+) ENGINE=InnoDB;
+
+-- Courier ID document (citizen card or passport) and driving licence.
+-- One row per upload: a new one stays pending until staff approves it,
+-- and until then the last approved one is still the valid one.
+CREATE TABLE courier_documents (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  courier_id    INT UNSIGNED NOT NULL,
+  doc_type      VARCHAR(20)  NOT NULL,
+  doc_number    VARCHAR(30)  NOT NULL,
+  expiry_date   DATE         NOT NULL,
+  doc_file      VARCHAR(255) NOT NULL,
+  status        VARCHAR(10)  NOT NULL DEFAULT 'pending',
+  submitted_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at   DATETIME     NULL,
+  reviewed_by   INT UNSIGNED NULL,
+  review_note   VARCHAR(255) NULL,
+  PRIMARY KEY (id),
+  KEY ix_courier_documents_courier (courier_id, doc_type, status),
+  KEY ix_courier_documents_status (status),
+  CONSTRAINT fk_courier_documents_courier  FOREIGN KEY (courier_id)  REFERENCES users (id),
+  CONSTRAINT fk_courier_documents_reviewer FOREIGN KEY (reviewed_by) REFERENCES users (id),
+  CONSTRAINT ck_courier_documents_type   CHECK (doc_type IN ('citizen_card', 'passport', 'driving_licence')),
+  CONSTRAINT ck_courier_documents_status CHECK (status IN ('pending', 'approved', 'rejected')),
+  CONSTRAINT ck_courier_documents_review CHECK (status = 'pending' OR reviewed_at IS NOT NULL)
 ) ENGINE=InnoDB;
 
 
@@ -124,6 +151,7 @@ CREATE TABLE vehicles (
   model                   VARCHAR(60)  NOT NULL,
   max_weight_kg           DECIMAL(8,2) NOT NULL,
   max_vol_m3              DECIMAL(8,3) NOT NULL,
+  -- certificates in force; new uploads wait in vehicle_documents
   insurance_expiry_date   DATE         NOT NULL,
   insurance_doc           VARCHAR(255) NULL,
   inspection_expiry_date  DATE         NOT NULL,
@@ -137,12 +165,38 @@ CREATE TABLE vehicles (
   UNIQUE KEY uq_vehicles_plate (license_plate),
   KEY ix_vehicles_courier (courier_id, is_active),
   KEY ix_vehicles_status (status),
+  KEY ix_vehicles_expiry (status, insurance_expiry_date, inspection_expiry_date),
   CONSTRAINT fk_vehicles_courier  FOREIGN KEY (courier_id)      REFERENCES users (id),
   CONSTRAINT fk_vehicles_type     FOREIGN KEY (vehicle_type_id) REFERENCES vehicle_types (id),
   CONSTRAINT fk_vehicles_status   FOREIGN KEY (status)          REFERENCES vehicle_statuses (code),
   CONSTRAINT fk_vehicles_reviewer FOREIGN KEY (reviewed_by)     REFERENCES users (id),
   CONSTRAINT ck_vehicles_capacity CHECK (max_weight_kg > 0 AND max_vol_m3 > 0),
   CONSTRAINT ck_vehicles_active   CHECK (is_active IN (0, 1))
+) ENGINE=InnoDB;
+
+-- Every insurance / inspection certificate uploaded, including the ones sent
+-- with a new vehicle. A new one stays pending until staff validates it; only
+-- then are its date and file copied to vehicles (and a blocked vehicle is
+-- approved again).
+CREATE TABLE vehicle_documents (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  vehicle_id    INT UNSIGNED NOT NULL,
+  doc_type      VARCHAR(20)  NOT NULL,
+  expiry_date   DATE         NOT NULL,
+  doc_file      VARCHAR(255) NOT NULL,
+  status        VARCHAR(10)  NOT NULL DEFAULT 'pending',
+  submitted_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at   DATETIME     NULL,
+  reviewed_by   INT UNSIGNED NULL,
+  review_note   VARCHAR(255) NULL,
+  PRIMARY KEY (id),
+  KEY ix_vehicle_documents_vehicle (vehicle_id, doc_type, status),
+  KEY ix_vehicle_documents_status (status),
+  CONSTRAINT fk_vehicle_documents_vehicle  FOREIGN KEY (vehicle_id)  REFERENCES vehicles (id),
+  CONSTRAINT fk_vehicle_documents_reviewer FOREIGN KEY (reviewed_by) REFERENCES users (id),
+  CONSTRAINT ck_vehicle_documents_type   CHECK (doc_type IN ('insurance', 'inspection')),
+  CONSTRAINT ck_vehicle_documents_status CHECK (status IN ('pending', 'approved', 'rejected')),
+  CONSTRAINT ck_vehicle_documents_review CHECK (status = 'pending' OR reviewed_at IS NOT NULL)
 ) ENGINE=InnoDB;
 
 
@@ -205,6 +259,7 @@ CREATE TABLE orders (
   courier_id             INT UNSIGNED NULL,
   vehicle_id             INT UNSIGNED NULL,
   assigned_at            DATETIME     NULL,
+  started_at             DATETIME     NULL, 
   actual_weight_kg       DECIMAL(10,3) NULL,
   reweighed_at           DATETIME     NULL,
   rto_reason             VARCHAR(255) NULL,
@@ -468,7 +523,9 @@ INSERT INTO vehicle_statuses (code, label) VALUES
   ('pending',     'Waiting for staff'),
   ('approved',    'Approved'),
   ('rejected',    'Rejected'),
-  ('disapproved', 'Disapproved');
+  ('disapproved', 'Disapproved'),
+  ('blocked',     'Blocked (document expired)');   -- set when the insurance or inspection expires;
+                                                    -- back to approved when staff validates a new one
 
 INSERT INTO product_categories (name) VALUES
   ('Documents'),
@@ -504,5 +561,7 @@ INSERT INTO alert_types (code, label) VALUES
   ('insurance_expired',   'Insurance expired'),
   ('inspection_expiring', 'Inspection expiring'),
   ('inspection_expired',  'Inspection expired'),
+  ('certificate_submitted', 'New certificate to validate'),
   ('delivery_failed',     'Delivery attempt failed'),
-  ('order_rto',           'Order on hold (RTO)');
+  ('order_rto',           'Order on hold (RTO)'),
+  ('order_accepted',      'Order accepted by a courier');
