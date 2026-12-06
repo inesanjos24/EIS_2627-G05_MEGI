@@ -1,0 +1,3 @@
+# app/ holds PHP classes and the configuration (with the MockGateway key).
+# They are only loaded with require_once; the browser never opens them.
+Require all denied

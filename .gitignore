@@ -1,1 +1,5 @@
 /ReLay/nbproject/private/
+/ReLay/ReLay/nbproject/private/
+
+# Local settings with the MockGateway secret key (copy config.example.php)
+/ReLay/public_html/app/config/config.php
