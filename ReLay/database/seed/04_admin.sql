@@ -18,6 +18,7 @@
 -- the sample rows are not duplicated.
 -- =========================================================
 
+USE relay;
 SET NAMES utf8mb4;
 
 -- ---------------------------------------------------------
@@ -71,4 +72,4 @@ SELECT a.id, adm.id, a.action, tgt.id, a.target_name, a.details, a.created_at
        ) AS a
   LEFT JOIN users adm ON adm.role = 'admin' AND adm.name = 'Rui Almeida'
   LEFT JOIN users tgt ON tgt.role = 'staff' AND tgt.name = a.target_name
-ON DUPLICATE KEY UPDATE id = VALUES(id);
+ON DUPLICATE KEY UPDATE admin_activity.id = admin_activity.id;
