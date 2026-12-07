@@ -56,9 +56,13 @@
     }).length;
   }
 
-  function isActive(o) { return o.status === "initiated" || o.status === "in_progress"; }
+  function isActive(o) { return o.status === "pending" || o.status === "initiated" || o.status === "in_progress"; }
+
+  // WP1: a pending order is hidden from couriers until it is paid (orders.paid_at)
+  function awaitingPayment(o) { return o.status === "pending" && o.paid === false; }
 
   var STATUS = {
+    pending:     { badge: "badge-gray",  label: "Pending" },
     initiated:   { badge: "badge-green", label: "✓ Initiated" },
     in_progress: { badge: "badge-blue",  label: "● In Progress" },
     completed:   { badge: "badge-green", label: "Completed" },
@@ -66,22 +70,25 @@
   };
 
   function badge(o) {
+    if (awaitingPayment(o)) { return '<span class="badge badge-amber">Pending • awaiting payment</span>'; }
     var s = STATUS[o.status];
     return '<span class="badge ' + s.badge + '">' + s.label + "</span>";
   }
 
   function steps(o) {
     var cls = {
-      initiated:   ["done", "", ""],
-      in_progress: ["done", "current", ""],
-      completed:   ["done", "done", "done"],
-      cancelled:   ["done", "current", "cancelled"]
+      pending:     ["current", "", "", ""],
+      initiated:   ["done", "current", "", ""],
+      in_progress: ["done", "done", "current", ""],
+      completed:   ["done", "done", "done", "done"],
+      cancelled:   ["done", "done", "current", "cancelled"]
     }[o.status];
     var last = o.status === "cancelled" ? "Cancelled" : "Completed";
-    return '<div class="steps" aria-label="Order status: ' + STATUS[o.status].label.replace(/[✓●] /, "") + '">' +
-      '<span class="' + cls[0] + '">Initiated</span>' +
-      '<span class="' + cls[1] + '">In Progress</span>' +
-      '<span class="' + cls[2] + '">' + last + "</span></div>";
+    return '<div class="steps steps-4" aria-label="Order status: ' + STATUS[o.status].label.replace(/[✓●] /, "") + '">' +
+      '<span class="' + cls[0] + '">Pending</span>' +
+      '<span class="' + cls[1] + '">Initiated</span>' +
+      '<span class="' + cls[2] + '">In Progress</span>' +
+      '<span class="' + cls[3] + '">' + last + "</span></div>";
   }
 
   function detail(label, value) {
@@ -95,7 +102,7 @@
     var active = orders.filter(isActive);
     var completed = orders.filter(function (o) { return o.status === "completed"; });
     var cancelled = orders.filter(function (o) { return o.status === "cancelled"; });
-    var waiting = active.filter(function (o) { return !o.courier; }).length;
+    var waiting = active.filter(function (o) { return !o.courier && !awaitingPayment(o); }).length;
     var products = D.clientProducts;
     var w = products.reduce(function (s, p) { return s + p.weight_kg; }, 0);
     var v = products.reduce(function (s, p) { return s + p.volume_m3; }, 0);
@@ -131,14 +138,18 @@
     var t = totals(o);
     var track = o.status === "in_progress"
       ? '<button type="button" class="btn btn-primary" data-track="' + o.id + '">⌖ Track order</button>'
-      : "";
+      : awaitingPayment(o)
+        ? '<button type="button" class="btn btn-primary" data-pay="' + o.id + '">Pay now</button>'
+        : "";
+    var courier = o.courier ? esc(o.courier)
+      : awaitingPayment(o) ? "Hidden from couriers until paid" : "Waiting for a courier";
     return '<article class="order-card" id="order-' + o.id + '">' +
       '<div class="oc-head"><h3>Order #' + o.id + "</h3>" + badge(o) + "</div>" +
       steps(o) +
       '<dl class="detail-grid">' +
         detail("Origin", place(o.origin)) +
         detail("Destination", place(o.dest)) +
-        detail("Courier", o.courier ? esc(o.courier) : "Waiting for a courier") +
+        detail("Courier", courier) +
         detail("Vehicle", o.vehicle ? esc(o.vehicle) : "—") +
         detail("Products", totalsText(t)) +
         detail("Last update", esc(o.updated)) +
@@ -214,6 +225,54 @@
       var t = totals({ items: orderLines });
       summary.textContent = t.items ? totalsText(t) : "No products yet";
       if (t.items) { V.clearError(savedSelect); }
+      renderEstimate();
+    }
+
+    /* Estimated price: Fee_base + km × Rate_km + MAX(kg, m³ × 200) × Rate_kg.
+       Only an estimate: the server calculates the real price (OrderService). */
+    var ON_SERVER = /^https?:$/.test(window.location.protocol);
+    var rates = { fee_base: 2.5, rate_km: 0.4, rate_kg: 0.3 };   // spec defaults until api/settings.php answers
+    var estimateBox = $("[data-estimate]", orderForm);
+    var distanceField = $('[data-route-info] [data-field="distance"]');
+
+    function euro(n) { return Number(n).toFixed(2) + " €"; }
+    function estimateLine(label, value) { return "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>"; }
+
+    function currentKm() {
+      var km = distanceField ? V.toNumber(distanceField.textContent) : null;
+      return km === null || isNaN(km) ? null : km;
+    }
+
+    function renderEstimate() {
+      if (!estimateBox) { return; }
+      var t = totals({ items: orderLines });
+      var km = currentKm();
+      var linesBox = $("[data-estimate-lines]", estimateBox);
+      var totalBox = $("[data-estimate-total]", estimateBox);
+      if (!t.items || km === null) {
+        linesBox.innerHTML = estimateLine(!t.items ? "Add a product to see the price" : "Waiting for the route…", "");
+        totalBox.textContent = "–";
+        return;
+      }
+      var charged = Math.max(t.kg, t.m3 * 200);
+      var distCost = km * rates.rate_km;
+      var weightCost = charged * rates.rate_kg;
+      linesBox.innerHTML =
+        estimateLine("Base fee", euro(rates.fee_base)) +
+        estimateLine("Distance • " + fmt(km, 2) + " km × " + Number(rates.rate_km).toFixed(2) + " €/km", euro(distCost)) +
+        estimateLine("Charged weight • " + fmt(charged, 2) + " kg × " + Number(rates.rate_kg).toFixed(2) + " €/kg", euro(weightCost));
+      totalBox.textContent = euro(rates.fee_base + distCost + weightCost);
+    }
+
+    // map.js writes the road distance (OSRM) here when the route changes
+    if (distanceField && window.MutationObserver) {
+      new MutationObserver(renderEstimate).observe(distanceField, { childList: true, characterData: true, subtree: true });
+    }
+    if (ON_SERVER) {
+      fetch("api/settings.php", { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (json) { if (json && json.data) { rates = json.data; renderEstimate(); } })
+        .catch(function () { /* keep the defaults */ });
     }
 
     function resetLines() {
@@ -268,24 +327,70 @@
       return problems;
     });
 
+    function addOrderCard(id, order) {
+      order.id = id;
+      D.clientOrders.unshift(order);
+      renderActive();
+      renderKpis();
+      var card = $("#order-" + id);
+      if (card) { card.classList.add("row-new"); }
+    }
+
+    function finishForm(type, html) {
+      var alert = $(".form-alert", orderForm);
+      if (alert) {
+        alert.className = "form-alert form-alert-" + type;
+        alert.innerHTML = html;
+      }
+      if (type === "success") {
+        orderForm.relayKeepAlert = true;   // the reset must not remove the message
+        orderForm.reset();
+      }
+    }
+
+    // "Continue to payment": the order is saved Pending (not paid) and the
+    // "Confirm and pay" pop-up opens (js/payment.js)
     orderForm.addEventListener("relay:valid", function (e) {
-      var id = Math.max.apply(null, D.clientOrders.map(function (o) { return o.id; })) + 1;
       var fieldText = function (name) {
         var el = $('[data-field="' + name + '"]');
         return el ? el.textContent : "Selected point";
       };
-      D.clientOrders.unshift({
-        id: id, status: "initiated", created_at: "Today, " + nowTime(), updated: "Today, " + nowTime(),
+      var order = {
+        status: "pending", paid: false, created_at: "Today, " + nowTime(), updated: "Today, " + nowTime(),
         origin: { name: fieldText("origin-name"), lat: V.toNumber($("#o-lat").value), lng: V.toNumber($("#o-lng").value) },
         dest: { name: fieldText("dest-name"), lat: V.toNumber($("#d-lat").value), lng: V.toNumber($("#d-lng").value) },
         items: orderLines.map(function (l) { return { ref: l.ref, qty: l.qty }; }),
         courier: null, vehicle: null
+      };
+
+      if (!ON_SERVER || !window.RelayPayment) {
+        // page opened as a file (Sprint 1 mock-up): the order only lives in the page
+        var localId = Math.max.apply(null, D.clientOrders.map(function (o) { return o.id; })) + 1;
+        addOrderCard(localId, order);
+        e.detail.message = "Order #" + localId + " saved with status \"Pending\". Open the site through XAMPP to pay it.";
+        setTimeout(function () { finishForm("success", "<strong>✓</strong> " + e.detail.message); }, 0);
+        return;
+      }
+
+      e.detail.message = "Saving the order…";
+      fetch("api/orders.php", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ origin: order.origin, dest: order.dest, items: order.items, distance_km: currentKm() })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (json) {
+          if (!res.ok || !json.data) { throw new Error(json.error || "Could not save the order (HTTP " + res.status + ")."); }
+          return json.data;
+        });
+      }).then(function (saved) {
+        addOrderCard(saved.id, order);
+        finishForm("success", "<strong>✓</strong> Order #" + saved.id + " saved with status \"Pending\". " +
+          "Couriers only see it after the payment is confirmed.");
+        window.RelayPayment.open(saved.id);
+      }).catch(function (err) {
+        finishForm("error", "<strong>The order was not saved.</strong> <span>" + esc(err.message) + "</span>");
       });
-      renderActive();
-      renderKpis();
-      e.detail.message = "Order #" + id + " submitted with status \"Initiated\". It appears in your active orders and stays \"Waiting for a courier\" until a courier accepts it.";
-      var card = $("#order-" + id);
-      if (card) { card.classList.add("row-new"); }
     });
 
     // Cancel (reset) brings back the coordinates and the products of the mock-up
@@ -609,6 +714,13 @@
       ["#pw-current", "#pw-new", "#pw-confirm"].forEach(function (id) { $(id).value = ""; });
     });
   }
+
+  // js/payment.js updates o.paid from the database (api/payments.php)
+  document.addEventListener("relay:orders-changed", function () {
+    renderActive();
+    renderHistory();
+    renderKpis();
+  });
 
   renderActive();
   renderHistory();

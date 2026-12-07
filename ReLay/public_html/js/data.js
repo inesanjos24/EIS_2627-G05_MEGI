@@ -143,9 +143,16 @@
 
   /* Order (ER entity): origin/destination GPS, status, attempt, created_at
      + the products (ref and quantity), the courier and the vehicle (Route).
-     status: initiated | in_progress | completed | cancelled */
+     status: pending | initiated | in_progress | completed | cancelled
+     paid: false while a pending order waits for the payment (orders.paid_at
+     is NULL); couriers only see it after the payment (WP1). */
   var clientOrders = [
-    { id: 1044, status: "initiated", created_at: "Today, 10:15", updated: "Today, 10:15",
+    { id: 1045, status: "pending", paid: false, created_at: "Today, 10:50", updated: "Today, 10:50",
+      origin: { name: "FEUP", lat: 41.1780, lng: -8.5980 },
+      dest: { name: "Foz do Douro", lat: 41.1500, lng: -8.6760 },
+      items: [{ ref: "P-004", qty: 1 }], courier: null, vehicle: null },
+
+    { id: 1044, status: "pending", paid: true, created_at: "Today, 10:15", updated: "Today, 10:16",
       origin: { name: "FEUP", lat: 41.1780, lng: -8.5980 },
       dest: { name: "Campo Alegre", lat: 41.1527, lng: -8.6370 },
       items: [{ ref: "P-003", qty: 1 }], courier: null, vehicle: null },
