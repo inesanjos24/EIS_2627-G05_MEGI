@@ -13,6 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="js/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/payment.css">
 </head>
 <body>
   <div class="app">
@@ -20,7 +21,7 @@
     <aside class="sidebar">
       <a href="index.html" class="logo">
         <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
-        <span class="logo-text">Re<span>lay</span></span>
+        <span class="logo-text">Re<span>Lay</span></span>
       </a>
       <nav class="side-nav">
         <a href="client-orders.html" class="active">Orders</a>
@@ -43,10 +44,10 @@
       <main class="content">
         <section class="grid-side-main">
 
-          <form id="new-order-form" class="card" action="client-orders.html" method="post">
+          <form id="new-order-form" class="card" action="client-orders.html" method="post" data-keep-values>
             <h2 class="card-title" id="new-order">New order</h2>
 
-            <p class="dot-label"><span class="legend-dot blue"></span>Origin (GPS coordinates)</p>
+            <p class="dot-label"><span class="legend-dot orange"></span>Origin (GPS coordinates)</p>
             <div class="form-grid mt-12">
               <div class="field">
                 <label for="o-lat">Latitude *</label>
@@ -98,8 +99,14 @@
               <p class="text-13 mt-10"><a href="client-products.html" class="link">Product not listed? Register it here</a></p>
             </div>
 
+            <div class="order-estimate" data-estimate aria-live="polite">
+              <h4>Estimated price</h4>
+              <dl class="pay-lines" data-estimate-lines></dl>
+              <p class="price-total"><span>Total</span><strong data-estimate-total>–</strong></p>
+            </div>
+
             <div class="form-actions order-form-actions">
-              <button type="submit" class="btn btn-primary">Submit order</button>
+              <button type="submit" class="btn btn-primary">Continue to payment</button>
               <button type="reset" class="btn btn-danger">Cancel</button>
             </div>
           </form>
@@ -108,7 +115,7 @@
             <h2 class="card-title">Route on map</h2>
             <div class="map leaflet-map order-map"
                  data-origin="41.1780,-8.5980" data-dest="41.1527,-8.6370"
-                 data-origin-label="FEUP" data-origin-color="#2563eb" data-dest-label="Campo Alegre"
+                 data-origin-label="FEUP" data-dest-label="Campo Alegre"
                  data-inputs="o-lat,o-lng,d-lat,d-lng"
                  role="region" aria-label="Map of the new order, from FEUP to Campo Alegre">
               <noscript>Turn on JavaScript to see the map.</noscript>
@@ -180,11 +187,69 @@
     <div class="modal-body" data-details-body></div>
   </dialog>
 
+  <!-- WP1 — payment with MockGateway (js/payment.js) -->
+  <dialog class="modal modal-pay" id="pay-confirm" aria-labelledby="pay-confirm-title">
+    <div class="modal-head">
+      <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg></span>
+      <div>
+        <h2 id="pay-confirm-title">Confirm and pay</h2>
+        <p data-pay-sub>New order</p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <dl class="pay-lines" data-pay-summary></dl>
+    <div class="price-box" data-pay-price>
+      <h3>Estimated price</h3>
+      <dl class="pay-lines" data-pay-breakdown></dl>
+      <p class="price-total"><span>Total</span><strong data-pay-total>–</strong></p>
+    </div>
+    <p class="pay-note pay-note-blue" data-pay-note>You will be redirected to MockGateway to pay. Couriers only see the order after the payment is confirmed.</p>
+    <p class="form-alert form-alert-error" data-pay-error role="alert" hidden></p>
+    <div class="pay-actions">
+      <button type="button" class="btn btn-primary" data-pay-go disabled>Pay</button>
+      <button type="button" class="btn btn-danger" data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal modal-pay" id="pay-success" aria-labelledby="pay-success-title">
+    <div class="modal-head">
+      <span class="modal-icon modal-icon-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg></span>
+      <div>
+        <h2 id="pay-success-title">Payment confirmed</h2>
+        <p data-pay-success-sub>Order</p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <dl class="pay-lines pay-receipt">
+      <div><dt>Amount paid</dt><dd data-pay-amount>–</dd></div>
+      <div><dt>Payment reference</dt><dd data-pay-ref>–</dd></div>
+      <div><dt>Order status</dt><dd><span class="badge badge-gray" data-pay-order-status>Pending</span></dd></div>
+    </dl>
+    <p class="pay-note pay-note-green" data-pay-success-note>We're looking for the nearest courier. You'll get an alert when one accepts the order.</p>
+  </dialog>
+
+  <dialog class="modal modal-pay" id="pay-failed" aria-labelledby="pay-failed-title">
+    <div class="modal-head">
+      <span class="modal-icon modal-icon-red" aria-hidden="true">✕</span>
+      <div>
+        <h2 id="pay-failed-title">Payment not completed</h2>
+        <p data-pay-failed-sub>Order on hold</p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <p class="pay-note pay-note-red" data-pay-failed-note>MockGateway cancelled or declined the payment. The order is saved and stays hidden from couriers until it is paid.</p>
+    <div class="pay-actions">
+      <button type="button" class="btn btn-primary" data-pay-retry>Try again</button>
+      <button type="button" class="btn btn-danger" data-close>Cancel</button>
+    </div>
+  </dialog>
+
   <script src="js/leaflet/leaflet.js"></script>
   <script src="js/map.js"></script>
   <script src="js/data.js"></script>
   <script src="js/validation.js"></script>
   <script src="js/app.js"></script>
   <script src="js/client.js"></script>
+  <script src="js/payment.js"></script>
 </body>
 </html>

@@ -1,0 +1,58 @@
+/* Order steps: Pending → Initiated → In Progress → Completed */
+.steps.steps-4 { grid-template-columns: repeat(4, 1fr); }
+
+.modal-pay { width: min(530px, calc(100% - 32px)); }
+.modal-pay .modal-head { margin-bottom: 18px; }
+.modal-icon-green { background: var(--green-50); color: var(--green); }
+.modal-icon-red { background: var(--red-50); color: var(--red); }
+
+.pay-lines { display: grid; gap: 8px; margin: 0; font-size: 13px; }
+.pay-lines > div { display: flex; justify-content: space-between; gap: 16px; }
+.pay-lines dt { color: var(--gray-600); }
+.pay-lines dd { margin: 0; font-weight: 600; text-align: right; }
+
+.price-box {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #c9d6ee;
+  border-radius: 12px;
+}
+.price-box h3 { margin-bottom: 8px; color: var(--blue); font-size: 14px; font-weight: 600; }
+.price-box .pay-lines dt { color: #4b5563; }
+.price-box .pay-lines dd { font-weight: 400; color: #4b5563; }
+.price-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #c9d6ee;
+  font-size: 17px;
+  font-weight: 600;
+}
+.price-total strong { font-size: 18px; }
+
+.pay-receipt {
+  padding: 16px;
+  border: 1px solid #dce6f5;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.pay-receipt dd .badge { font-size: 12px; }
+
+.pay-note { margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.45; }
+.pay-note-blue { background: var(--blue-50); color: var(--blue); }
+.pay-note-green { background: var(--green-50); color: #166534; }
+.pay-note-red { background: var(--red-50); color: var(--red); }
+.modal-pay .form-alert { margin-top: 14px; }
+.modal-pay [hidden] { display: none !important; }
+
+.pay-actions { display: flex; gap: 10px; margin-top: 20px; }
+.pay-actions .btn { min-width: 110px; }
+
+/* "Estimated price" in the New order form */
+.order-estimate { margin-top: 20px; }
+.order-estimate h4 { margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--navy); }
+.order-estimate .pay-lines { font-size: 12px; }
+.order-estimate .pay-lines dt,
+.order-estimate .pay-lines dd { color: var(--gray-600); font-weight: 400; }
+.order-estimate .price-total { border-top-color: var(--gray-200); }
