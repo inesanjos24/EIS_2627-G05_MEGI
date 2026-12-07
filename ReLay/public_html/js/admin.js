@@ -963,6 +963,15 @@
     load();
   })();
 
+  // Profile: active couriers and clients (same numbers as the dashboard)
+  (function () {
+    var counts = $all("[data-user-count]");
+    if (!USE_API || !counts.length) { return; }
+    api("get", "api/admin-stats.php?view=dashboard&period=7d").then(function (d) {
+      counts.forEach(function (el) { el.textContent = d.users[el.getAttribute("data-user-count")]; });
+    }).catch(function () { /* the sample numbers stay */ });
+  })();
+
   // Finance
   (function () {
     var periodSel = $("#finance-period");

@@ -72,4 +72,7 @@ SELECT a.id, adm.id, a.action, tgt.id, a.target_name, a.details, a.created_at
        ) AS a
   LEFT JOIN users adm ON adm.role = 'admin' AND adm.name = 'Rui Almeida'
   LEFT JOIN users tgt ON tgt.role = 'staff' AND tgt.name = a.target_name
-ON DUPLICATE KEY UPDATE admin_activity.id = admin_activity.id;
+-- run again: the ids follow the users seed and today / yesterday move to the new day
+ON DUPLICATE KEY UPDATE admin_id       = VALUES(admin_id),
+                        target_user_id = VALUES(target_user_id),
+                        created_at     = VALUES(created_at);

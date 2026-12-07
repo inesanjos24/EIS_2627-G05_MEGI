@@ -37,7 +37,7 @@ class CsvService
     public const EXPORT_COLUMNS = [
         'users'    => ['name', 'email', 'phone', 'nif', 'status', 'created_at'],
         'staff'    => ['name', 'email', 'phone', 'nif', 'status', 'created_at'],
-        'couriers' => ['name', 'email', 'phone', 'nif', 'driver_license', 'status', 'created_at'],
+        'couriers' => ['name', 'email', 'phone', 'nif', 'status', 'created_at'],   // licence: courier_documents
         'vehicles' => ['plate', 'vehicle_type', 'model', 'max_weight_kg', 'max_vol_m3', 'courier_email', 'status',
                        'insurance_expiry', 'inspection_expiry', 'created_at'],
         'orders'   => ['id', 'client_email', 'status', 'origin_lat', 'origin_lng', 'destination_lat', 'destination_lng',
@@ -210,7 +210,6 @@ class CsvService
             'phone'          => $r['phone'],
             'nif'            => $nif,
             'password_hash'  => password_hash($r['password'], PASSWORD_DEFAULT),
-            'driver_license' => $role === 'courier' && ($r['driver_license'] ?? '') !== '' ? $r['driver_license'] : null,
             // staff added by the admin count as validated by that admin
             'validated_at'   => $role === 'staff' ? date('Y-m-d H:i:s') : null,
             'validated_by'   => $role === 'staff' ? $ctx['admin'] : null,

@@ -26,9 +26,7 @@ class CsvDAO extends AdminDAO
         if (isset($roles[$entity])) {
             $where[] = 'u.role = :role';
             $params[':role'] = $roles[$entity];
-            $sql = 'SELECT u.name, u.email, u.phone, u.nif, '
-                 . ($entity === 'couriers' ? 'u.driver_license, ' : '')
-                 . 'u.status, u.created_at FROM users u';
+            $sql = 'SELECT u.name, u.email, u.phone, u.nif, u.status, u.created_at FROM users u';
         } elseif ($entity === 'vehicles') {
             $sql = 'SELECT v.license_plate AS plate, t.name AS vehicle_type, v.model, v.max_weight_kg, v.max_vol_m3,
                            u.email AS courier_email, v.status, v.insurance_expiry_date AS insurance_expiry,
@@ -133,14 +131,14 @@ class CsvDAO extends AdminDAO
     {
         $stmt = $this->db->prepare(
             'INSERT INTO users (role, status, name, username, email, phone, nif, password_hash,
-                                driver_license, validated_at, validated_by, status_since)
+                                validated_at, validated_by, status_since)
              VALUES (:role, :status, :name, :username, :email, :phone, :nif, :hash,
-                     :license, :validated_at, :validated_by, NOW())'
+                     :validated_at, :validated_by, NOW())'
         );
         $stmt->execute([
             ':role' => $u['role'], ':status' => $u['status'], ':name' => $u['name'], ':username' => $u['username'],
             ':email' => $u['email'], ':phone' => $u['phone'], ':nif' => $u['nif'], ':hash' => $u['password_hash'],
-            ':license' => $u['driver_license'], ':validated_at' => $u['validated_at'], ':validated_by' => $u['validated_by'],
+            ':validated_at' => $u['validated_at'], ':validated_by' => $u['validated_by'],
         ]);
     }
 
