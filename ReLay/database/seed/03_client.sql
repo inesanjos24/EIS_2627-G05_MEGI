@@ -60,7 +60,7 @@ SELECT o.id, cl.id, o.status,
                  CURDATE() + INTERVAL '09:45' HOUR_MINUTE, CURDATE() + INTERVAL '10:42' HOUR_MINUTE,
                  CURDATE() + INTERVAL '11:30' HOUR_MINUTE, NULL
     UNION ALL SELECT 1044, 'pending', 'Campo Alegre', 41.152700, -8.637000,
-                 5.60, 1.200, 0.0100, 2.000, 5.34, NULL, NULL,
+                 4.30, 1.200, 0.0100, 2.000, 4.82, NULL, NULL,
                  CURDATE() + INTERVAL '10:15' HOUR_MINUTE, CURDATE() + INTERVAL '10:16' HOUR_MINUTE, NULL, NULL, NULL, NULL
     UNION ALL SELECT 1045, 'pending', 'Foz do Douro', 41.150000, -8.676000,
                  9.40, 1.800, 0.0150, 3.000, 7.16, NULL, NULL,
