@@ -21,6 +21,7 @@
   }
   function euro(n) { return Number(n).toFixed(2) + " €"; }
   function num(n, d) { return String(parseFloat(Number(n).toFixed(d))); }
+  function kg1(n) { return Number(n).toFixed(1); }
   function coords(p) { return (p.lat.toFixed(4) + ", " + p.lng.toFixed(4)).replace(/-/g, "−"); }
   function place(p) { return (p.name ? esc(p.name) + " " : "") + "(" + esc(coords(p)) + ")"; }
   function line(label, value) { return "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>"; }
@@ -52,8 +53,19 @@
     if (!onServer) { return; }
     call("GET", API).then(function (data) {
       var unpaid = {};
-      data.unpaid.forEach(function (u) { if (u.type === "order") { unpaid[u.order_id] = true; } });
+      var onHold = {};
+      data.unpaid.forEach(function (u) {
+        if (u.type === "order") { unpaid[u.order_id] = true; } else { onHold[u.order_id] = u; }
+      });
       D.clientOrders.forEach(function (o) {
+        var rto = onHold[o.id];
+        if (rto) {
+          o.status = "rto_hold";
+          o.declaredKg = rto.declared_weight_kg;
+          o.measuredKg = rto.actual_weight_kg;
+          o.rtoAmount = rto.amount;
+          return;
+        }
         if (o.status !== "pending") { return; }
         if (unpaid[o.id]) { o.paid = false; } else if (data.paid.indexOf(o.id) !== -1) { o.paid = true; }
       });
@@ -68,24 +80,39 @@
     errorBox.textContent = message;
     errorBox.hidden = false;
   }
+  
+var NOTE_ORDER = "You will be redirected to MockGateway to pay. Couriers only see the order after the payment is confirmed.";
+  var NOTE_RTO = "The parcel weighs more than declared, so the delivery is on hold. You will be redirected to MockGateway. " +
+                 "After the payment, the order is released: delivered or returned to the origin.";
 
+  function setMode(type, orderId) {
+    var rto = type === "rto_fee";
+    $("#pay-confirm-title").textContent = rto ? "Pay RTO fee" : "Confirm and pay";
+    $("[data-pay-sub]", confirmBox).textContent = "Order #" + orderId + (rto ? " • On hold (RTO)" : "");
+    $("[data-pay-price] h3", confirmBox).textContent = rto ? "Amount due" : "Price";
+    $("[data-pay-note]", confirmBox).textContent = rto ? NOTE_RTO : NOTE_ORDER;
+  }
+  
   function fillQuote(q) {
     var rto = q.type === "rto_fee";
-    $("[data-pay-sub]", confirmBox).textContent = (rto ? "Extra amount (RTO) · Order #" : "Order #") + q.order_id;
+    var b = q.breakdown;
+    var items = q.items + (q.items === 1 ? " item" : " items");
     $("[data-pay-summary]", confirmBox).innerHTML =
       line("Origin", place(q.origin)) +
       line("Destination", place(q.dest)) +
-      line("Products", q.items + (q.items === 1 ? " item" : " items") + " • " + num(q.weight_kg, 2) + " kg • " +
-           Number(q.volume_m3).toFixed(3) + " m³") +
+      (rto
+        ? line("Products", items + " • " + num(q.volume_m3, 3) + " m³") +
+          line("Weight", "Declared " + kg1(q.weight_kg) + " kg • Measured " + kg1(q.actual_weight_kg) + " kg")
+        : line("Products", items + " • " + num(q.weight_kg, 2) + " kg • " + Number(q.volume_m3).toFixed(3) + " m³")) +
       line("Distance", num(q.distance_km, 2) + " km");
 
-    var b = q.breakdown;
-    $("[data-pay-price] h3", confirmBox).textContent = rto ? "Amount due" : "Price";
-    $("[data-pay-breakdown]", confirmBox).innerHTML = b
-      ? line("Base fee", euro(b.fee_base)) +
+    $("[data-pay-breakdown]", confirmBox).innerHTML = rto
+      ? line("Weight difference • (" + kg1(b.new_chargeable_kg) + " − " + kg1(b.old_chargeable_kg) + ") kg × " +
+             Number(b.rate_kg).toFixed(2) + " €/kg", euro(b.weight_cost)) +
+        line("Return distance • " + num(b.return_km, 2) + " km × " + Number(b.rate_km).toFixed(2) + " €/km", euro(b.return_fee))
+      : line("Base fee", euro(b.fee_base)) +
         line("Distance • " + num(q.distance_km, 2) + " km × " + Number(b.rate_km).toFixed(2) + " €/km", euro(b.distance_cost)) +
-        line("Charged weight • " + num(b.chargeable_weight_kg, 2) + " kg × " + Number(b.rate_kg).toFixed(2) + " €/kg", euro(b.weight_cost))
-      : line("Price difference + return trip", euro(q.amount));
+        line("Charged weight • " + num(b.chargeable_weight_kg, 2) + " kg × " + Number(b.rate_kg).toFixed(2) + " €/kg", euro(b.weight_cost));
     $("[data-pay-total]", confirmBox).textContent = euro(q.amount);
     goBtn.textContent = "Pay " + euro(q.amount);
     goBtn.disabled = false;
@@ -96,7 +123,7 @@
     errorBox.hidden = true;
     goBtn.disabled = true;
     goBtn.textContent = "Pay";
-    $("[data-pay-sub]", confirmBox).textContent = "Order #" + current.orderId;
+    setMode(current.type, current.orderId);
     $("[data-pay-summary]", confirmBox).innerHTML = "";
     $("[data-pay-breakdown]", confirmBox).innerHTML = line("Loading the price…", "");
     $("[data-pay-total]", confirmBox).textContent = "–";
@@ -154,6 +181,7 @@
 
     if (p.status === "succeeded") {
       if (order && p.type === "order") { order.paid = true; }
+      if (order && p.type === "rto_fee") { order.status = p.order_status; }
       $("[data-pay-success-sub]", successBox).textContent = "Order #" + p.order_id + " • " + formatDate(p.paid_at);
       $("[data-pay-amount]", successBox).textContent = euro(p.amount);
       $("[data-pay-ref]", successBox).textContent = p.reference || "—";

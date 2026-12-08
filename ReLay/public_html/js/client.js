@@ -56,8 +56,7 @@
     }).length;
   }
 
-  function isActive(o) { return o.status === "pending" || o.status === "initiated" || o.status === "in_progress"; }
-
+  function isActive(o) { return ["pending", "initiated", "in_progress", "rto_hold"].indexOf(o.status) !== -1; }
   // WP1: a pending order is hidden from couriers until it is paid (orders.paid_at)
   function awaitingPayment(o) { return o.status === "pending" && o.paid === false; }
 
@@ -65,6 +64,7 @@
     pending:     { badge: "badge-gray",  label: "Pending" },
     initiated:   { badge: "badge-green", label: "✓ Initiated" },
     in_progress: { badge: "badge-blue",  label: "● In Progress" },
+    rto_hold:    { badge: "badge-red",   label: "On hold" },
     completed:   { badge: "badge-green", label: "Completed" },
     cancelled:   { badge: "badge-red",   label: "Cancelled" }
   };
@@ -80,6 +80,7 @@
       pending:     ["current", "", "", ""],
       initiated:   ["done", "current", "", ""],
       in_progress: ["done", "done", "current", ""],
+      rto_hold:    ["done", "done", "cancelled", ""],
       completed:   ["done", "done", "done", "done"],
       cancelled:   ["done", "done", "current", "cancelled"]
     }[o.status];
@@ -87,7 +88,7 @@
     return '<div class="steps steps-4" aria-label="Order status: ' + STATUS[o.status].label.replace(/[✓●] /, "") + '">' +
       '<span class="' + cls[0] + '">Pending</span>' +
       '<span class="' + cls[1] + '">Initiated</span>' +
-      '<span class="' + cls[2] + '">In Progress</span>' +
+      '<span class="' + cls[2] + '">' + (o.status === "rto_hold" ? "On hold" : "In Progress") + "</span>" +
       '<span class="' + cls[3] + '">' + last + "</span></div>";
   }
 
@@ -140,7 +141,9 @@
       ? '<button type="button" class="btn btn-primary" data-track="' + o.id + '">⌖ Track order</button>'
       : awaitingPayment(o)
         ? '<button type="button" class="btn btn-primary" data-pay="' + o.id + '">Pay now</button>'
-        : "";
+        : o.status === "rto_hold"
+          ? '<button type="button" class="btn btn-primary" data-pay="' + o.id + '" data-pay-type="rto_fee">Pay RTO fee</button>'
+          : "";
     var courier = o.courier ? esc(o.courier)
       : awaitingPayment(o) ? "Hidden from couriers until paid" : "Waiting for a courier";
     return '<article class="order-card" id="order-' + o.id + '">' +
@@ -152,7 +155,9 @@
         detail("Courier", courier) +
         detail("Vehicle", o.vehicle ? esc(o.vehicle) : "—") +
         detail("Products", totalsText(t)) +
-        detail("Last update", esc(o.updated)) +
+        (o.status === "rto_hold" && o.measuredKg
+          ? detail("Measured weight", Number(o.measuredKg).toFixed(1) + " kg (declared " + Number(o.declaredKg).toFixed(1) + " kg)")
+          : detail("Last update", esc(o.updated))) +
       "</dl>" + track + "</article>";
   }
 

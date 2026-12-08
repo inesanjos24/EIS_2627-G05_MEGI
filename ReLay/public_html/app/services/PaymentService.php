@@ -3,6 +3,7 @@ require_once __DIR__ . '/../core/Database.php';
 require_once __DIR__ . '/../models/Payment.php';
 require_once __DIR__ . '/../dal/PaymentDAO.php';
 require_once __DIR__ . '/MockGatewayClient.php';
+require_once __DIR__ . '/PricingService.php';
 
 /** The user may not see or pay this order (HTTP 403). */
 class PaymentForbiddenException extends RuntimeException
@@ -73,7 +74,8 @@ class PaymentService
                 'chargeable_weight_kg' => round($kg, 3),
                 'rate_kg'              => round((float) $order['rate_kg'], 2),
                 'weight_cost'          => round($kg * (float) $order['rate_kg'], 2),
-            ] : null,
+            ] : $this->rtoBreakdown($order),
+            'actual_weight_kg' => $order['actual_weight_kg'] === null ? null : round((float) $order['actual_weight_kg'], 3),
             'amount'     => round($amount, 2),
             'currency'   => 'EUR',
         ];
@@ -184,6 +186,31 @@ class PaymentService
     }
 
     /* ---------- helpers ---------- */
+
+    /**
+     * Lines of the "Pay RTO fee" pop-up (WP4): the extra charged weight
+     * at the order's rate per kg, plus the trip back at its rate per km.
+     * Same maths as ReweightService; the weight line is what is left of
+     * rto_amount_due after the return trip, so both lines add up to it.
+     */
+    private function rtoBreakdown(array $order): array
+    {
+        $km = (float) $order['distance_km'];
+        $rateKm = (float) $order['rate_km'];
+        $rateKg = (float) $order['rate_kg'];
+        $actual = (float) ($order['actual_weight_kg'] ?? 0);
+        $newChargeable = max($actual, (float) $order['volume_m3'] * PricingService::VOLUMETRIC_FACTOR);
+        $returnFee = round($km * $rateKm, 2);
+        return [
+            'old_chargeable_kg' => round((float) $order['chargeable_weight_kg'], 3),
+            'new_chargeable_kg' => round($newChargeable, 3),
+            'rate_kg'           => round($rateKg, 2),
+            'weight_cost'       => round(max(0, (float) $order['rto_amount_due'] - $returnFee), 2),
+            'return_km'         => round($km, 2),
+            'rate_km'           => round($rateKm, 2),
+            'return_fee'        => $returnFee,
+        ];
+    }
 
     private function gateway(): MockGatewayClient
     {

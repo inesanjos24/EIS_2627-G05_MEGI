@@ -29,6 +29,7 @@ class PaymentDAO
                     o.origin_name, o.origin_lat, o.origin_lng, o.dest_name, o.dest_lat, o.dest_lng,
                     o.distance_km, o.declared_weight_kg, o.volume_m3, o.chargeable_weight_kg,
                     o.fee_base, o.rate_km, o.rate_kg, o.price_total, o.rto_amount_due,
+                    o.actual_weight_kg,
                     COALESCE(SUM(op.quantity), 0) AS items
                FROM orders o
                LEFT JOIN order_products op ON op.order_id = o.id
@@ -148,11 +149,12 @@ class PaymentDAO
     public function findUnpaidByClient(int $clientId): array
     {
         $stmt = $this->db->prepare(
-            "SELECT o.id AS order_id, o.status, 'order' AS type, o.price_total AS amount
+            "SELECT o.id AS order_id, o.status, 'order' AS type, o.price_total AS amount,
+                    o.declared_weight_kg, o.actual_weight_kg
                FROM orders o
               WHERE o.client_id = :c1 AND o.status = 'pending' AND o.paid_at IS NULL
              UNION ALL
-             SELECT o.id, o.status, 'rto_fee', o.rto_amount_due
+             SELECT o.id, o.status, 'rto_fee', o.rto_amount_due, o.declared_weight_kg, o.actual_weight_kg
                FROM orders o
               WHERE o.client_id = :c2 AND o.status = 'rto_hold' AND o.rto_amount_due IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM payments p
@@ -164,6 +166,8 @@ class PaymentDAO
         foreach ($rows as &$row) {
             $row['order_id'] = (int) $row['order_id'];
             $row['amount'] = round((float) $row['amount'], 2);
+            $row['declared_weight_kg'] = round((float) $row['declared_weight_kg'], 3);
+            $row['actual_weight_kg'] = $row['actual_weight_kg'] === null ? null : round((float) $row['actual_weight_kg'], 3);
         }
         return $rows;
     }
