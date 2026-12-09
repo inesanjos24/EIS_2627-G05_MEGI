@@ -2,11 +2,12 @@
 /**
  * Response — JSON answers of the api/ endpoints.
  *
- *   success → {"data": …}
- *   error   → {"error": "message"}
+ *   success → {"data": …}                       Response::json($data, 200|201)
+ *   error   → {"error": "message"}              Response::error($msg, 401|403|404…)
+ *   422     → {"error": "message", "fields": {field: message}}
+ *                                               Response::error($msg, 422, $fields)
  *
- * MINIMAL VERSION made for WP1 while the shared core is not in the
- * repository (same shape the admin endpoints already use).
+ * js/api.js reads this shape: "data" on success, "error" and "fields" on error.
  */
 class Response
 {
@@ -16,10 +17,14 @@ class Response
         self::send(['data' => $data], $status);
     }
 
-    /** Sends {"error": $message} and stops. */
-    public static function error(string $message, int $status = 400): void
+    /** Sends {"error": $message} (and "fields" when given) and stops. */
+    public static function error(string $message, int $status = 400, ?array $fields = null): void
     {
-        self::send(['error' => $message], $status);
+        $body = ['error' => $message];
+        if ($fields) {
+            $body['fields'] = $fields;     // e.g. ['plate' => 'This plate is already registered.']
+        }
+        self::send($body, $status);
     }
 
     private static function send(array $body, int $status): void
