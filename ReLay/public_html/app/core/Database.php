@@ -1,6 +1,6 @@
 <?php
 /**
- * Database — the PDO connection shared by every DAO (one per request).
+ * Database
  *
  *   Database::getConnection()  → PDO
  *     ERRMODE_EXCEPTION   an SQL error throws PDOException (caught in api/)
