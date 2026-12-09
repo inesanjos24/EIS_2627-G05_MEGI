@@ -17,7 +17,8 @@ class GatewayNotFoundException extends GatewayException
  *
  * Both use "Authorization: Bearer <secret_key>" (docs:
  * https://mockgateway.com/docs/gateways/init-and-verify-endpoints).
- * The Stripe template wants the amount in cents, as a whole number.
+ * The amount goes in euros (5.34). Set 'amount_in_cents' => true in
+ * config.php if the gateway wants a whole number in cents (534).
  *
  * The field names of the answer depend on the template, so the client
  * accepts the default ones (payment_url, payment_id, status) and the
@@ -30,6 +31,7 @@ class MockGatewayClient
     private string $secretKey;
     private int $timeout;
     private ?string $caBundle;
+    private bool $amountInCents;
 
     /** @param array $config the 'mockgateway' array of config.php */
     public function __construct(array $config)
@@ -38,6 +40,7 @@ class MockGatewayClient
         $this->secretKey = (string) ($config['secret_key'] ?? '');
         $this->timeout = (int) ($config['timeout'] ?? 15);
         $this->caBundle = $config['ca_bundle'] ?? null;
+        $this->amountInCents = !empty($config['amount_in_cents']);
         if ($this->baseUrl === '' || $this->secretKey === '') {
             throw new GatewayException('MockGateway is not configured (base_url / secret_key in app/config/config.php).');
         }
@@ -46,17 +49,17 @@ class MockGatewayClient
     /**
      * Starts a payment.
      *
-     * @param int    $amountCents e.g. 534 for 5.34 €
-     * @param string $currency    ISO code with 3 letters, e.g. EUR
+     * @param float  $amount   in euros, e.g. 5.34
+     * @param string $currency ISO code with 3 letters, e.g. EUR
      * @return array{payment_id: string, payment_url: string}
      */
-    public function init(int $amountCents, string $currency): array
+    public function init(float $amount, string $currency): array
     {
-        if ($amountCents <= 0) {
+        if ($amount <= 0) {
             throw new InvalidArgumentException('The amount must be greater than 0.');
         }
         $body = $this->request('POST', '/init', [
-            'amount'   => $amountCents,
+            'amount'   => $this->amountInCents ? (int) round($amount * 100) : round($amount, 2),
             'currency' => strtoupper($currency),
         ]);
 

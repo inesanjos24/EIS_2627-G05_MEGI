@@ -29,6 +29,8 @@ return [
         'return_url' => 'http://localhost/ReLay/payment-return.php',
         'currency'   => 'EUR',
         'timeout'    => 15,      // seconds
+        // the amount goes in euros (4.82); true only if the gateway wants cents (482)
+        'amount_in_cents' => false,
     ],
 
     // Only while there is no login page with PHP: id of the user that

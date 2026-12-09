@@ -106,7 +106,12 @@ class PaymentService
                 $reuse = $reuse ?? $old;           // e.g. the rto_fee created by ReweightDAO
                 continue;
             }
-            $state = $this->confirm($old->id);
+            try {
+                $state = $this->confirm($old->id);
+            } catch (GatewayException $e) {
+                // MockGateway does not accept that id (e.g. seed_pay_… of the seed): drop that attempt
+                $state = ['status' => 'cancelled'];
+            }
             if ($state['status'] === 'succeeded') {
                 return ['payment_id' => $old->id, 'payment_url' => null, 'already_paid' => true];
             }
@@ -118,7 +123,7 @@ class PaymentService
         $payment = $this->dao->findById($paymentId);
 
         try {
-            $answer = $this->gateway()->init($payment->amountInCents(), $payment->currency);
+            $answer = $this->gateway()->init($payment->amount, $payment->currency);
         } catch (Throwable $e) {
             $this->dao->close($paymentId, 'failed');
             throw $e;
