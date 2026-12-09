@@ -32,6 +32,81 @@ class OrderDAO
         return $found;
     }
 
+    /** Orders of a client, newest first, with courier, vehicle and e-POD type. */
+    public function findByClient(int $clientId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT o.id, o.status, o.paid_at, o.origin_name, o.origin_lat, o.origin_lng,
+                    o.dest_name, o.dest_lat, o.dest_lng, o.declared_weight_kg, o.actual_weight_kg,
+                    o.rto_amount_due, o.created_at, o.updated_at, o.closed_at, o.estimated_delivery_at,
+                    c.name AS courier_name, vt.name AS vehicle_type, v.license_plate, pod.pod_type
+               FROM orders o
+               LEFT JOIN users c ON c.id = o.courier_id
+               LEFT JOIN vehicles v ON v.id = o.vehicle_id
+               LEFT JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
+               LEFT JOIN proofs_of_delivery pod ON pod.order_id = o.id
+              WHERE o.client_id = :client
+              ORDER BY o.created_at DESC, o.id DESC"
+        );
+        $stmt->execute([':client' => $clientId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array order id => [['ref' => 'P-002', 'qty' => 1], …] */
+    public function findItemsByClient(int $clientId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT op.order_id, p.ref, op.quantity
+               FROM order_products op
+               JOIN products p ON p.id = op.product_id
+               JOIN orders o ON o.id = op.order_id
+              WHERE o.client_id = :client
+              ORDER BY op.order_id, p.ref"
+        );
+        $stmt->execute([':client' => $clientId]);
+        $items = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $items[(int) $row['order_id']][] = ['ref' => $row['ref'], 'qty' => (int) $row['quantity']];
+        }
+        return $items;
+    }
+
+    /** Failed delivery attempts of the client's orders, by order. */
+    public function findAttemptsByClient(int $clientId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT a.order_id, a.attempt_number, a.reason, a.attempted_at
+               FROM delivery_attempts a
+               JOIN orders o ON o.id = a.order_id
+              WHERE o.client_id = :client
+              ORDER BY a.order_id, a.attempt_number"
+        );
+        $stmt->execute([':client' => $clientId]);
+        $attempts = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $attempts[(int) $row['order_id']][] = $row;
+        }
+        return $attempts;
+    }
+
+    /** Last location each courier shared with the client (answered requests). */
+    public function findLastLocationsByClient(int $clientId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT lr.order_id, lr.courier_lat, lr.courier_lng, lr.place, lr.answered_at
+               FROM location_requests lr
+               JOIN orders o ON o.id = lr.order_id
+              WHERE o.client_id = :client AND lr.answered_at IS NOT NULL
+              ORDER BY lr.answered_at"
+        );
+        $stmt->execute([':client' => $clientId]);
+        $last = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $last[(int) $row['order_id']] = $row;   // the latest one wins
+        }
+        return $last;
+    }
+
     /**
      * Saves the order and its products in one transaction.
      * @param array $lines  [['product_id' => 3, 'quantity' => 2], …]

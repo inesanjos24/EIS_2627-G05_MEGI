@@ -31,6 +31,54 @@ class OrderService
         $this->dao = $dao ?? new OrderDAO();
     }
 
+    /** The client's orders, in the shape js/client.js draws (the same as js/data.js). */
+    public function listForClient(array $client): array
+    {
+        $clientId = (int) $client['id'];
+        $items = $this->dao->findItemsByClient($clientId);
+        $attempts = $this->dao->findAttemptsByClient($clientId);
+        $locations = $this->dao->findLastLocationsByClient($clientId);
+
+        $list = [];
+        foreach ($this->dao->findByClient($clientId) as $o) {
+            $id = (int) $o['id'];
+            $order = [
+                'id'         => $id,
+                'status'     => $o['status'],
+                'paid'       => $o['paid_at'] !== null,
+                'created_at' => self::when($o['created_at']),
+                'updated'    => self::when($o['updated_at'] ?? $o['created_at']),
+                'closed_at'  => self::when($o['closed_at'] ?? $o['updated_at'] ?? $o['created_at']),
+                'origin'     => ['name' => $o['origin_name'], 'lat' => (float) $o['origin_lat'], 'lng' => (float) $o['origin_lng']],
+                'dest'       => ['name' => $o['dest_name'], 'lat' => (float) $o['dest_lat'], 'lng' => (float) $o['dest_lng']],
+                'items'      => $items[$id] ?? [],
+                'courier'    => $o['courier_name'],
+                'vehicle'    => $o['license_plate'] ? $o['vehicle_type'] . ' · ' . $o['license_plate'] : null,
+            ];
+            if ($o['estimated_delivery_at'] !== null) {
+                $order['eta'] = self::when($o['estimated_delivery_at']);
+            }
+            if ($o['pod_type'] !== null) {
+                $order['epod'] = $o['pod_type'];
+            }
+            if (isset($attempts[$id])) {
+                $order['attempts'] = array_map([self::class, 'attemptText'], $attempts[$id]);
+            }
+            if (isset($locations[$id])) {
+                $l = $locations[$id];
+                $order['lastLocation'] = ['lat' => (float) $l['courier_lat'], 'lng' => (float) $l['courier_lng'],
+                                          'place' => $l['place'], 'at' => substr($l['answered_at'], 11, 5)];
+            }
+            if ($o['status'] === 'rto_hold') {
+                $order['declaredKg'] = (float) $o['declared_weight_kg'];
+                $order['measuredKg'] = $o['actual_weight_kg'] === null ? null : (float) $o['actual_weight_kg'];
+                $order['rtoAmount'] = $o['rto_amount_due'] === null ? null : (float) $o['rto_amount_due'];
+            }
+            $list[] = $order;
+        }
+        return $list;
+    }
+
     public function create(array $input, array $client): array
     {
         $errors = [];
@@ -101,6 +149,24 @@ class OrderService
         ], $lines);
 
         return ['id' => $id, 'status' => 'pending', 'paid' => false] + $quote;
+    }
+
+    /** "Today, 10:50" or "02/10/2026 · 10:20", as in js/data.js */
+    private static function when(?string $datetime): ?string
+    {
+        if ($datetime === null) {
+            return null;
+        }
+        $t = strtotime($datetime);
+        return date('Y-m-d', $t) === date('Y-m-d') ? 'Today, ' . date('H:i', $t) : date('d/m/Y · H:i', $t);
+    }
+
+    private static function attemptText(array $a): string
+    {
+        $reasons = ['client_not_home' => 'recipient not available', 'wrong_address' => 'wrong address',
+                    'refused_by_client' => 'refused by the recipient'];
+        $what = (int) $a['attempt_number'] === 1 ? 'order returned to the list' : 'order cancelled';
+        return date('d/m · H:i', strtotime($a['attempted_at'])) . ' — ' . ($reasons[$a['reason']] ?? $a['reason']) . ', ' . $what;
     }
 
     private function roadKm(array $a, array $b, ?float $fromMap): float
