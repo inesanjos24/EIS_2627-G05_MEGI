@@ -66,7 +66,8 @@
     in_progress: { badge: "badge-blue",  label: "● In Progress" },
     rto_hold:    { badge: "badge-red",   label: "On hold" },
     completed:   { badge: "badge-green", label: "Completed" },
-    cancelled:   { badge: "badge-red",   label: "Cancelled" }
+    cancelled:   { badge: "badge-red",   label: "Cancelled" },
+    returned:    { badge: "badge-gray",  label: "Returned" }
   };
 
   function badge(o) {
@@ -732,6 +733,18 @@
   renderKpis();
   renderProducts();
   fillSavedProducts();
+
+  // orders from the database; js/data.js only stays when the page is opened as a file
+  if (/^https?:$/.test(window.location.protocol)) {
+    fetch("api/orders.php", { credentials: "same-origin", headers: { "Accept": "application/json" } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (json) {
+        if (!json || !Array.isArray(json.data)) { return; }
+        D.clientOrders.splice.apply(D.clientOrders, [0, D.clientOrders.length].concat(json.data));
+        document.dispatchEvent(new CustomEvent("relay:orders-changed"));
+      })
+      .catch(function () { /* no database: keep js/data.js */ });
+  }
 })();
 
 

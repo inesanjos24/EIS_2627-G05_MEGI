@@ -7,8 +7,11 @@ require_once __DIR__ . '/../app/services/OrderService.php';
 try {
     $client = Auth::requireRole('client');
 
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        Response::json((new OrderService())->listForClient($client), 200);
+    }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        header('Allow: POST');
+        header('Allow: GET, POST');
         Response::error('Method not allowed.', 405);
     }
     $input = json_decode(file_get_contents('php://input'), true);
@@ -22,5 +25,5 @@ try {
     echo json_encode(['error' => $e->getMessage(), 'fields' => $e->getErrors()], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
     error_log('api/orders.php: ' . $e->getMessage());
-    Response::error('Could not save the order. Try again later.', 500);
+    Response::error('Could not read or save the orders. Try again later.', 500);
 }
