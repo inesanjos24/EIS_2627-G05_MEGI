@@ -307,16 +307,16 @@ class CsvService
         ];
     }
 
-    /* =================== helpers =================== */
+    /* Helpers */
 
     /**
-     * Road distance between two points. GeoService (Inês) when it is
+     * Road distance between two points. GeoService (app/core) when it is
      * there; otherwise the straight line (haversine). The only place that
      * depends on GeoService.
      */
     private static function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
-        $geo = __DIR__ . '/GeoService.php';
+        $geo = __DIR__ . '/../core/GeoService.php';
         if (is_file($geo)) {
             require_once $geo;
             if (class_exists('GeoService') && method_exists('GeoService', 'roadKm')) {
