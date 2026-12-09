@@ -79,7 +79,7 @@ try {
     Response::error($e->getMessage(), 422);
 } catch (GatewayException $e) {
     error_log('api/payments.php: ' . $e->getMessage());
-    Response::error('MockGateway is not answering. Try again in a moment.', 502);
+    Response::error('MockGateway did not accept the payment: ' . $e->getMessage(), 502);
 } catch (Throwable $e) {
     error_log('api/payments.php: ' . $e->getMessage());
     Response::error('Could not process the payment. Try again later.', 500);
