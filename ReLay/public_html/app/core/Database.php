@@ -2,12 +2,18 @@
 /**
  * Database — the PDO connection shared by every DAO (one per request).
  *
- * MINIMAL VERSION made for WP1 while the shared core is not in the
- * repository. When the final core/Database.php arrives, keep the
- * method getConnection() (AdminDAO and PaymentDAO call it).
+ *   Database::getConnection()  → PDO
+ *     ERRMODE_EXCEPTION   an SQL error throws PDOException (caught in api/)
+ *     FETCH_ASSOC         rows come as ['column' => value]
+ *     EMULATE_PREPARES off real prepared statements in MySQL (no SQL injection)
+ *     utf8mb4             accents and symbols (João, €, m³)
  *
- * Settings: the 'db' array of app/config/config.php.
+ * Settings: the 'db' array of app/config/config.php (see config.example.php).
  */
+
+// Portuguese time for date() in PHP and NOW() in MySQL (XAMPP comes with Berlin)
+date_default_timezone_set('Europe/Lisbon');
+
 class Database
 {
     private static ?PDO $pdo = null;
@@ -24,7 +30,7 @@ class Database
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => false,
             ]);
-            // same clock for PHP and MySQL (paid_at, created_at)
+            // same clock for PHP and MySQL (paid_at, created_at, submitted_at)
             self::$pdo->exec("SET time_zone = '" . date('P') . "'");
         }
         return self::$pdo;
