@@ -3,3 +3,6 @@
 
 # Local settings with the MockGateway secret key (copy config.example.php)
 /ReLay/public_html/app/config/config.php
+
+# Files uploaded by the users (certificates, e-POD photos and signatures)
+/ReLay/public_html/uploads/
