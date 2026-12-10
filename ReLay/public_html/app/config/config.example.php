@@ -31,6 +31,7 @@ return [
         'timeout'    => 15,      // seconds
         // the amount goes in euros (4.82); true only if the gateway wants cents (482)
         'amount_in_cents' => false,
+        // a base_url with /api/base/mollie-… uses Mollie's paths (v2/payments) on its own
     ],
 
     // Only while there is no login page with PHP: id of the user that

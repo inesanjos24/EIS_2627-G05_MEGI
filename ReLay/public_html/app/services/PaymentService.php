@@ -123,7 +123,8 @@ class PaymentService
         $payment = $this->dao->findById($paymentId);
 
         try {
-            $answer = $this->gateway()->init($payment->amount, $payment->currency);
+            $description = 'Relay order #' . $payment->orderId . ($type === 'rto_fee' ? ' (RTO fee)' : '');
+            $answer = $this->gateway()->init($payment->amount, $payment->currency, $description);
         } catch (Throwable $e) {
             $this->dao->close($paymentId, 'failed');
             throw $e;

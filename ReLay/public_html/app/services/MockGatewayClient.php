@@ -15,7 +15,13 @@ class GatewayNotFoundException extends GatewayException
  *   init    POST {base_url}/init               {amount, currency} → payment URL + payment id
  *   verify  GET  {base_url}/verify/{paymentId} → status of the payment
  *
- * Both use "Authorization: Bearer <secret_key>" (docs:
+ * A gateway made from the Mollie template uses Mollie's own paths instead
+ * ('api' => 'mollie' in config.php, or a base_url with /api/base/mollie-…):
+ *
+ *   init    POST {base_url}/v2/payments        {amount: {value: "5.34", currency}, description, redirectUrl}
+ *   verify  GET  {base_url}/v2/payments/{id}   status open | pending | paid | failed | canceled
+ *
+ * All calls use "Authorization: Bearer <secret_key>" (docs:
  * https://mockgateway.com/docs/gateways/init-and-verify-endpoints).
  * The amount goes in euros (5.34). Set 'amount_in_cents' => true in
  * config.php if the gateway wants a whole number in cents (534).
@@ -32,6 +38,8 @@ class MockGatewayClient
     private int $timeout;
     private ?string $caBundle;
     private bool $amountInCents;
+    private string $api;
+    private ?string $returnUrl;
 
     /** @param array $config the 'mockgateway' array of config.php */
     public function __construct(array $config)
@@ -41,6 +49,8 @@ class MockGatewayClient
         $this->timeout = (int) ($config['timeout'] ?? 15);
         $this->caBundle = $config['ca_bundle'] ?? null;
         $this->amountInCents = !empty($config['amount_in_cents']);
+        $this->api = (string) ($config['api'] ?? (strpos($this->baseUrl, '/api/base/mollie') !== false ? 'mollie' : 'default'));
+        $this->returnUrl = $config['return_url'] ?? null;
         if ($this->baseUrl === '' || $this->secretKey === '') {
             throw new GatewayException('MockGateway is not configured (base_url / secret_key in app/config/config.php).');
         }
@@ -49,22 +59,34 @@ class MockGatewayClient
     /**
      * Starts a payment.
      *
-     * @param float  $amount   in euros, e.g. 5.34
-     * @param string $currency ISO code with 3 letters, e.g. EUR
+     * @param float  $amount      in euros, e.g. 5.34
+     * @param string $currency    ISO code with 3 letters, e.g. EUR
+     * @param string $description shown on the payment page (Mollie requires it)
      * @return array{payment_id: string, payment_url: string}
      */
-    public function init(float $amount, string $currency): array
+    public function init(float $amount, string $currency, string $description = 'Relay payment'): array
     {
         if ($amount <= 0) {
             throw new InvalidArgumentException('The amount must be greater than 0.');
         }
-        $body = $this->request('POST', '/init', [
-            'amount'   => $this->amountInCents ? (int) round($amount * 100) : round($amount, 2),
-            'currency' => strtoupper($currency),
-        ]);
+        if ($this->api === 'mollie') {
+            $request = [
+                'amount'      => ['value' => number_format($amount, 2, '.', ''), 'currency' => strtoupper($currency)],
+                'description' => $description,
+            ];
+            if ($this->returnUrl) {
+                $request['redirectUrl'] = $this->returnUrl;
+            }
+            $body = $this->request('POST', '/v2/payments', $request);
+        } else {
+            $body = $this->request('POST', '/init', [
+                'amount'   => $this->amountInCents ? (int) round($amount * 100) : round($amount, 2),
+                'currency' => strtoupper($currency),
+            ]);
+        }
 
         $id = self::first($body, ['payment_id', 'id', 'reference', 'data.payment_id', 'data.id']);
-        $url = self::first($body, ['payment_url', 'url', 'checkout_url', 'redirect_url', 'hosted_url',
+        $url = self::first($body, ['payment_url', '_links.checkout.href', 'url', 'checkout_url', 'redirect_url', 'hosted_url',
                                    'next_action.redirect_to_url.url', 'data.payment_url', 'data.url']);
         if ($id === null || $url === null || !preg_match('#^https?://#i', $url)) {
             throw new GatewayException('MockGateway did not send a payment id and URL.');
@@ -80,7 +102,8 @@ class MockGatewayClient
      */
     public function verify(string $gatewayPaymentId): array
     {
-        $body = $this->request('GET', '/verify/' . rawurlencode($gatewayPaymentId));
+        $path = $this->api === 'mollie' ? '/v2/payments/' : '/verify/';
+        $body = $this->request('GET', $path . rawurlencode($gatewayPaymentId));
         // Stripe Checkout: payment_status "paid" | "unpaid" and status "complete" | "open" | "expired";
         // the default template only has status. Paid wins; otherwise the first final status.
         $raw = [];
@@ -96,8 +119,8 @@ class MockGatewayClient
         return [
             'status'         => $status,
             'gateway_status' => $raw ? implode('/', $raw) : null,
-            'amount'         => self::first($body, ['amount', 'amount_total', 'data.amount']),
-            'currency'       => self::first($body, ['currency', 'data.currency']),
+            'amount'         => self::first($body, ['amount', 'amount.value', 'amount_total', 'data.amount']),
+            'currency'       => self::first($body, ['currency', 'amount.currency', 'data.currency']),
         ];
     }
 
@@ -155,7 +178,7 @@ class MockGatewayClient
             throw new GatewayNotFoundException('MockGateway does not know this payment.');
         }
         if ($status < 200 || $status >= 300 || !is_array($body)) {
-            $message = is_array($body) ? (self::first($body, ['message', 'error.message', 'error']) ?? '') : '';
+            $message = is_array($body) ? (self::first($body, ['message', 'error.message', 'error', 'detail', 'title']) ?? '') : '';
             throw new GatewayException(trim("MockGateway answered HTTP $status. $message"));
         }
         return $body;
