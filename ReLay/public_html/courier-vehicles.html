@@ -16,7 +16,7 @@
 <body>
   <div class="app">
 
-    <!-- Sidebar -->
+    <! Sidebar >
     <aside class="sidebar">
       <a href="index.html" class="logo">
         <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
@@ -33,66 +33,29 @@
     </aside>
 
     <div class="main">
-      <!-- Top bar -->
+      <! Top bar >
       <header class="topbar">
         <h1>My vehicles</h1>
         <div class="user-box">
-          <span class="alerts-pill" data-alerts-for="João Silva">alerts</span>
+          <span class="alerts-pill" data-vehicle-alerts>alerts</span>
           <span class="avatar"></span>
           <span class="who"><strong>João Silva</strong><small>Courier</small></span>
         </div>
       </header>
 
       <main class="content">
-        <!-- Document alerts: expired, or expiring within 3 days -->
-        <div class="page-alerts" data-render="courier-alerts" data-courier="João Silva" aria-live="polite"></div>
-
-        <!--courier-->
+        <!-- the courier's vehicles: cards built by js/vehicles.js from api/vehicles.php -->
         <section class="card">
           <h2 class="card-title">My vehicles</h2>
           <p class="card-sub">A vehicle can be used for orders only after Staff approves it and while its insurance and inspection are valid.</p>
-          <!-- cards built by app.js from js/data.js -->
-          <div class="grid-3" data-render="courier-vehicles" data-courier="João Silva">
+          <div class="grid-3" id="vehicle-list" aria-live="polite">
+            <p class="text-13">Loading your vehicles…</p>
             <noscript>Turn on JavaScript to see your vehicles.</noscript>
           </div>
         </section>
 
-        <!--TO update a certificate: the staff receives a notification-->
-        <form class="card" id="update-docs" action="courier-vehicles.html" method="post" enctype="multipart/form-data">
-          <h2 class="card-title">Update vehicle documents</h2>
-          <p class="card-sub">Upload the renewed insurance or inspection certificate before it expires. Staff is alerted to review it.</p>
-          <div class="form-grid cols-4">
-            <div class="field">
-              <label for="upd-vehicle">Vehicle *</label>
-              <select class="select" id="upd-vehicle" name="license_plate" data-render="courier-vehicle-options" data-courier="João Silva" required>
-                <option value="">Choose a vehicle</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="upd-doc">Document *</label>
-              <select class="select" id="upd-doc" name="document" required>
-                <option value="">Choose</option>
-                <option value="insurance">Insurance certificate</option>
-                <option value="inspection">Inspection certificate</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="upd-date">New expiry date *</label>
-              <input class="input" type="date" id="upd-date" name="expiry_date" data-future required>
-            </div>
-            <div class="field">
-              <label for="upd-file">Certificate file *</label>
-              <input class="input" type="file" id="upd-file" name="document_file" accept=".pdf,.jpg,.jpeg" required data-error="Upload the certificate (PDF or JPG)">
-            </div>
-          </div>
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Upload certificate</button>
-            <button type="reset" class="btn btn-ghost">Cancel</button>
-          </div>
-        </form>
-
-        <!--TO register a new vehicle:registered by couriers and audited by staff-->
-        <form class="card" id="vehicle-form" action="courier-vehicles.html" method="post" enctype="multipart/form-data" data-courier="João Silva">
+        <! Register a new vehicle: sent to api/vehicles.php (POST), then audited by Staff >
+        <form class="card" id="register-vehicle" method="post" enctype="multipart/form-data">
           <h2 class="card-title">Register a new vehicle</h2>
           <p class="card-sub">The vehicle can only be used for orders after Staff verifies its insurance and inspection certificates.</p>
 
@@ -106,16 +69,13 @@
             </div>
             <div class="field">
               <label for="model">Model *</label>
-              <input class="input" id="model" name="model" placeholder="e.g. Renault Kangoo" required>
+              <input class="input" id="model" name="model" placeholder="e.g. Renault Kangoo" maxlength="60" required>
             </div>
             <div class="field">
               <label for="type">Vehicle type *</label>
-              <select class="select" id="type" name="vehicle_type" required>
-                <option value="">Choose</option>
-                <option>Bike</option>
-                <option>Moto</option>
-                <option>Van</option>
-                <option>Truck</option>
+              <!-- options from api/vehicle-types.php -->
+              <select class="select" id="type" name="vehicle_type_id" required>
+                <option value="">Loading…</option>
               </select>
             </div>
           </div>
@@ -127,7 +87,7 @@
                 <input class="input" type="number" id="max-weight" name="max_weight_kg" placeholder="e.g. 750" min="0" step="any" data-gt="0" required>
                 <span class="suffix">kg</span>
               </div>
-              <span class="hint">Limits by type: Bike 15 kg • Moto 30 kg • Van 800 kg • Truck 3500 kg</span>
+              <span class="hint" id="type-limits">Limits by type: loading…</span>
             </div>
             <div class="field">
               <label for="max-volume">Max volume *</label>
@@ -147,8 +107,8 @@
                 <input class="input" type="date" id="ins-date" name="insurance_expiry_date" data-future required>
               </div>
               <label class="mt-10 dropzone">
-                <input type="file" name="insurance_expiry_doc" accept=".pdf,.jpg,.jpeg" required data-error="Upload the insurance certificate (PDF or JPG)">
-                <span class="dz-text">Drag or click to upload (PDF, JPG)</span>
+                <input type="file" name="insurance_file" accept=".pdf,.jpg,.jpeg,.png" required data-error="Upload the insurance certificate (PDF, JPG or PNG)">
+                <span class="dz-text">Drag or click to upload (PDF, JPG or PNG, up to 5 MB)</span>
               </label>
             </div>
             <div>
@@ -158,8 +118,8 @@
                 <input class="input" type="date" id="insp-date" name="inspection_expiry_date" data-future required>
               </div>
               <label class="mt-10 dropzone">
-                <input type="file" name="inspection_expiry_doc" accept=".pdf,.jpg,.jpeg" required data-error="Upload the inspection certificate (PDF or JPG)">
-                <span class="dz-text">Drag or click to upload (PDF, JPG)</span>
+                <input type="file" name="inspection_file" accept=".pdf,.jpg,.jpeg,.png" required data-error="Upload the inspection certificate (PDF, JPG or PNG)">
+                <span class="dz-text">Drag or click to upload (PDF, JPG or PNG, up to 5 MB)</span>
               </label>
             </div>
           </div>
@@ -176,8 +136,59 @@
     </div>
   </div>
 
+  <!Pop-up: Update documents (renewed certificates go to Staff as "pending") >
+  <dialog class="modal" id="update-docs-dialog" aria-labelledby="update-docs-title">
+    <form id="docs-form" method="post" enctype="multipart/form-data">
+      <div class="modal-head">
+        <span class="modal-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+        </span>
+        <div>
+          <h2 id="update-docs-title">Update documents</h2>
+          <p data-docs-vehicle></p>
+        </div>
+        <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+      </div>
+      <input type="hidden" id="docs-vehicle-id">
+
+      <div class="form-grid">
+        <div>
+          <p class="text-13 label">Insurance certificate</p>
+          <div class="field">
+            <label for="docs-ins-date">Expiry date</label>
+            <input class="input" type="date" id="docs-ins-date" data-future>
+          </div>
+          <label class="mt-10 dropzone">
+            <input type="file" id="docs-ins-file" accept=".pdf,.jpg,.jpeg,.png">
+            <span class="dz-text">Click to upload (PDF, JPG or PNG)</span>
+          </label>
+        </div>
+        <div>
+          <p class="text-13 label">Inspection certificate</p>
+          <div class="field">
+            <label for="docs-insp-date">Expiry date</label>
+            <input class="input" type="date" id="docs-insp-date" data-future>
+          </div>
+          <label class="mt-10 dropzone">
+            <input type="file" id="docs-insp-file" accept=".pdf,.jpg,.jpeg,.png">
+            <span class="dz-text">Click to upload (PDF, JPG or PNG)</span>
+          </label>
+        </div>
+      </div>
+
+      <p class="mt-14 note note-blue">New documents go to Staff for approval. If one has already expired, the vehicle stays blocked until then.</p>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-orange">Submit for approval</button>
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="js/data.js"></script>
   <script src="js/validation.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/vehicles.js"></script>
 </body>
 </html>
