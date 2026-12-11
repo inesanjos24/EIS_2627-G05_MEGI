@@ -94,6 +94,16 @@ SELECT o.id, p.id, x.qty
   JOIN products p ON p.client_id = o.client_id AND p.ref = x.ref
 ON DUPLICATE KEY UPDATE order_products.quantity = order_products.quantity;
 
+-- Delivery attempts of the cancelled order 1031 (2 of 2, so the order was cancelled)
+INSERT INTO delivery_attempts (order_id, route_id, courier_id, attempt_number, reason, attempted_at)
+SELECT o.id, NULL, o.courier_id, a.n, 'client_not_home', a.at
+  FROM (
+          SELECT 1 AS n, CAST('2026-09-14 11:15:00' AS DATETIME) AS at
+    UNION ALL SELECT 2, CAST('2026-09-14 16:40:00' AS DATETIME)
+       ) AS a
+  JOIN orders o ON o.id = 1031 AND o.courier_id IS NOT NULL
+ON DUPLICATE KEY UPDATE delivery_attempts.id = delivery_attempts.id;
+
 -- Payments (WP1)
 INSERT INTO payments (order_id, type, status, amount, currency, gateway_payment_id, payment_url, created_at, paid_at)
 SELECT o.id, 'order',
