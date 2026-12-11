@@ -3,134 +3,140 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Staff back office: account status and personal information.">
+  <meta name="description" content="Staff back office: overview of the couriers and vehicles waiting for a decision and the document alerts.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
   <title>My profile - Relay</title>
+  <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/public.css">
 </head>
-<body>
+<body data-page="staff-profile">
   <div class="app">
 
-    <!-- ===== Sidebar ===== -->
+    
     <aside class="sidebar">
       <a href="index.html" class="logo">
         <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
         <span class="logo-text">Re<span>lay</span></span>
       </a>
       <nav class="side-nav">
-        <a href="staff-approvals.html#couriers">Pending couriers</a>
-        <a href="staff-approvals.html#vehicles">Pending vehicles</a>
-        <a href="staff-approvals.html#fleet">Fleet documents</a>
-        <a href="staff-approvals.html#alerts">Document alerts</a>
+        <a href="staff-approvals.html">Courier management</a>
+        <a href="staff-vehicles.html">Vehicle management</a>
         <a href="staff-profile.html" class="active">Profile</a>
       </nav>
       <a href="login.html" class="logout">← Log out</a>
     </aside>
 
     <div class="main">
-      <!-- ===== Top bar ===== -->
+      
       <header class="topbar">
         <h1>My profile</h1>
         <div class="user-box">
-          <span class="alerts-pill" data-alerts-for="staff">alerts</span>
-          <span class="avatar"></span>
-          <span class="who"><strong>Marta Costa</strong><small>Staff</small></span>
+          <a href="staff-vehicles.html#alerts" class="alerts-pill" data-alerts-pill>alerts</a>
+          <span class="avatar" data-me-avatar></span>
+          <span class="who"><strong data-me-name>…</strong><small data-me-role>Staff</small></span>
         </div>
       </header>
 
-      <main class="content">
+      
+      <main class="content" data-staff-content>
         <section class="card profile-head">
-          <span class="avatar lg"></span>
+          <span class="avatar lg" data-me-avatar></span>
           <div>
-            <h2>Marta Costa <span class="badge badge-blue">Staff</span></h2>
-            <p>@marta.costa &nbsp;•&nbsp; Member since 29/09/2026</p>
+            <h2><span data-me-name>…</span> <span class="badge badge-blue" data-me-role>Staff</span></h2>
+            <p><span data-me-username></span> &nbsp;•&nbsp; Member since <span data-me-since>…</span></p>
           </div>
           <div class="actions">
-            <label class="btn btn-outline">Change photo <input type="file" accept="image/*" hidden></label>
+            <a href="staff-edit-profile.html" class="btn btn-outline">Edit Profile</a>
           </div>
         </section>
 
+        
         <section class="grid-3">
-          <article class="card kpi">
-            <small>Account status</small>
-            <p class="mt-6"><span class="badge badge-green">✓ Validated by Admin</span></p>
-          </article>
-          <article class="card kpi">
-            <small>Couriers validated</small>
-            <p class="value">37</p>
-          </article>
-          <article class="card kpi">
-            <small>Vehicles approved</small>
-            <p class="value">52</p>
-          </article>
+          <article class="card kpi highlight"><small>Pending couriers</small><p class="value" data-count="pending_couriers">–</p></article>
+          <article class="card kpi"><small>Pending vehicles</small><p class="value" data-count="pending_vehicles">–</p></article>
+          <article class="card kpi"><small>Document alerts</small><p class="value" data-count="alerts">–</p></article>
         </section>
 
-        <form id="profile-form" action="staff-approvals.html" method="post" class="flush content">
-          <section class="card">
-            <h2 class="card-title">Personal information</h2>
-            <div class="form-grid">
-              <div class="field">
-                <label for="name">Full name *</label>
-                <input class="input" id="name" name="name" value="Marta Costa" required>
-              </div>
-              <div class="field">
-                <label for="username">Username *</label>
-                <input class="input" id="username" name="username" value="marta.costa" required>
-              </div>
-              <div class="field">
-                <label for="email">Email *</label>
-                <input class="input" type="email" id="email" name="email" value="marta.costa@relay.pt" required>
-              </div>
-              <div class="field">
-                <label for="phone">Phone *</label>
-                <input class="input" type="tel" id="phone" name="phone" value="+351 913 222 111" placeholder="+351 9XX XXX XXX" data-phone required>
-              </div>
-              <div class="field">
-                <label for="nif">NIF *</label>
-                <input class="input" type="text" id="nif" name="nif" value="198 765 432" data-digits="9" required>
-              </div>
-              <div class="field">
-                <label for="role">Role</label>
-                <div class="input-wrap">
-                  <input class="input" id="role" value="Staff" readonly>
-                  <span class="suffix">Read-only</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="card">
-            <h2 class="card-title">Change password</h2>
-            <div class="form-grid cols-3">
-              <div class="field">
-                <label for="pw-current">Current password</label>
-                <input class="input" type="password" id="pw-current" name="current_password" autocomplete="current-password">
-              </div>
-              <div class="field">
-                <label for="pw-new">New password</label>
-                <input class="input" type="password" id="pw-new" name="new_password" minlength="8" autocomplete="new-password">
-              </div>
-              <div class="field">
-                <label for="pw-confirm">Confirm new password</label>
-                <input class="input" type="password" id="pw-confirm" name="confirm_password" data-match="pw-new" autocomplete="new-password">
-              </div>
-            </div>
-            <p class="text-sm mt-12 text-muted">Minimum 8 characters, with at least one number. Leave blank to keep the current password.</p>
-          </section>
-
-          <div class="m-0 form-actions">
-            <button type="submit" class="btn btn-primary">Save changes</button>
-            <a href="staff-approvals.html" class="btn btn-ghost">Cancel</a>
+        <section class="card" id="alerts">
+          <h2 class="card-title">Document alerts</h2>
+          <div class="page-alerts" data-render="alerts" data-limit="5" aria-live="polite">
+            <p class="text-muted text-13">Loading…</p>
           </div>
-        </form>
+        </section>
+
+        <section class="card" id="couriers">
+          <h2 class="card-title">Couriers pending validation</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Name</th><th>NIF</th><th>Email</th><th>Registration date</th><th>Documents</th><th>Actions</th></tr></thead>
+              <tbody data-render="pending-couriers">
+                <tr class="st-empty"><td colspan="6">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="vehicles">
+          <h2 class="card-title">Vehicles pending approval</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>License plate</th><th>Type</th><th>Courier</th><th>Capacity</th><th>Insurance</th><th>Inspection</th><th>Documents</th><th>Actions</th></tr></thead>
+              <tbody data-render="pending-vehicles">
+                <tr class="st-empty"><td colspan="8">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
   </div>
-  <script src="js/data.js"></script>
-  <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
+
+  
+  <dialog class="modal staff-modal" id="courier-docs" aria-labelledby="courier-docs-title">
+    <div class="modal-head">
+      <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="12" r="1.8"/><path d="M13 10.5h5M13 13.5h4"/></svg></span>
+      <div>
+        <h2 id="courier-docs-title">Courier documents</h2>
+        <p data-dialog-sub></p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="doc-list" data-dialog-body></div>
+  </dialog>
+
+  <dialog class="modal staff-modal" id="vehicle-docs" aria-labelledby="vehicle-docs-title">
+    <div class="modal-head">
+      <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M6 17v2M18 17v2"/><circle cx="7.5" cy="14" r=".8" fill="currentColor"/><circle cx="16.5" cy="14" r=".8" fill="currentColor"/></svg></span>
+      <div>
+        <h2 id="vehicle-docs-title">Vehicle documents</h2>
+        <p data-dialog-sub></p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="doc-list" data-dialog-body></div>
+  </dialog>
+
+  <dialog class="modal modal-sm" id="confirm-action" aria-labelledby="confirm-title">
+    <div class="modal-head">
+      <span class="modal-icon danger" aria-hidden="true">⊘</span>
+      <div>
+        <h2 id="confirm-title" data-confirm-title>Are you sure?</h2>
+        <p data-confirm-sub></p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <p class="text-14" data-confirm-text></p>
+    <div class="form-actions modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+      <button type="button" class="btn btn-danger" data-confirm-ok>Confirm</button>
+    </div>
+  </dialog>
+
+  <script src="js/api.js"></script>
+  <script src="js/staff.js"></script>
 </body>
 </html>

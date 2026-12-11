@@ -6,10 +6,12 @@
   <meta name="description" content="Relay: courier and logistics management: book deliveries with GPS origin and destination, follow every status and get an electronic proof of delivery.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
   <title>Relay - Fast, tracked deliveries across Portugal</title>
+  <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/public.css">
 </head>
 <body>
 
@@ -33,7 +35,8 @@
           <li><a href="#track">Track order</a></li>
           <li><a href="team.html">Team</a></li>
         </ul>
-        <a href="login.html" class="btn btn-primary">Login / Register</a>
+        <!-- js/public.js: "My area" when someone is signed in -->
+        <a href="login.html" class="btn btn-primary" data-account-link>Login / Register</a>
       </nav>
     </div>
   </header>
@@ -51,7 +54,7 @@
           </h1>
           <p class="lead">Book a delivery with GPS origin and destination, follow every status update and get an electronic proof of delivery (e-POD) when it arrives.</p>
           <div class="hero-actions">
-            <a href="login.html" class="btn btn-primary btn-pill">
+            <a href="login.html" class="btn btn-primary btn-pill" data-request-link>
               Request a delivery
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
@@ -88,32 +91,34 @@
         <span class="eyebrow">Relay in numbers</span>
         <h2 class="section-title">Real-time figures from our delivery network, updated as every order moves.</h2>
 
-        <div class="stats-grid">
+        
+        <div class="stats-grid" data-public-stats aria-live="polite">
           <article class="stat-card">
             <h3>Deliveries completed</h3>
-            <p class="value">12 480</p>
-            <small>+312 this week</small>
+            <p class="value is-loading" data-stat="deliveries_total">—</p>
+            <small data-stat="deliveries_week">Since the start of Relay</small>
           </article>
           <article class="stat-card">
             <h3>Active couriers</h3>
-            <p class="value">86</p>
+            <p class="value is-loading" data-stat="active_couriers">—</p>
             <small>All validated by staff</small>
           </article>
           <article class="stat-card">
             <h3>Approved vehicles</h3>
-            <p class="value">124</p>
-            <small>Bike &nbsp;•&nbsp; Moto &nbsp;•&nbsp; Van</small>
+            <p class="value is-loading" data-stat="vehicles_total">—</p>
+            <small data-stat="vehicles_by_type">Bike &nbsp;•&nbsp; Moto &nbsp;•&nbsp; Van &nbsp;•&nbsp; Truck</small>
           </article>
           <article class="stat-card">
             <h3>On-time deliveries</h3>
-            <p class="value">96.4%</p>
-            <div class="progress"><span data-pct="96.4"></span></div>
+            <p class="value is-loading" data-stat="on_time">—</p>
+            <div class="progress" aria-hidden="true"><span data-stat-bar="on_time"></span></div>
           </article>
         </div>
+        <p class="stats-today" data-stats-today hidden><span class="live-dot" aria-hidden="true"></span><span data-stat="today"></span></p>
       </div>
     </section>
 
-    <!-- ===== The process ===== -->
+    
     <section class="section" id="how">
       <div class="container">
         <span class="eyebrow">The Process</span>
@@ -152,7 +157,7 @@
       </div>
     </section>
 
-    <!-- Our expertise  -->
+ 
     <section class="section" id="services">
       <div class="container">
         <span class="eyebrow">Our Expertise</span>
@@ -194,7 +199,7 @@
       </div>
     </section>
 
-    <!-- ===== Track your order ===== -->
+    
     <section class="section" id="track">
       <div class="container">
         <div class="track-box">
@@ -211,7 +216,7 @@
     </section>
   </main>
 
-  <!-- Footer -->
+ 
   <footer class="site-footer" id="footer">
     <div class="container footer-grid">
       <div>
@@ -278,9 +283,9 @@
     </nav>
   </div>
 
-  <script src="js/data.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
   <script src="js/track.js"></script>
+  <script src="js/public.js"></script>
 </body>
 </html>

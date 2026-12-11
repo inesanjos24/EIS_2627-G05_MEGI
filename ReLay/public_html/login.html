@@ -6,10 +6,12 @@
   <meta name="description" content="Log in to Relay as a client, courier, staff member or administrator.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
   <title>Log in - Relay</title>
+  <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/public.css">
 </head>
 <body>
 
@@ -31,8 +33,10 @@
   <main class="container login-wrap">
     <div class="login-photo" role="img" aria-label="Two couriers carrying a parcel"></div>
 
-    <form class="login-form" action="client-profile.html" method="post">
+    
+    <form class="login-form" id="login-form" method="post">
       <h1>Nice to see you again.</h1>
+      <div class="form-alert form-alert-success" role="status" data-login-note hidden></div>
 
       <div class="field form-row">
         <label for="email">Email *</label>
@@ -42,10 +46,10 @@
       <div class="field form-row">
         <label for="password">Password *</label>
         <div class="input-wrap">
-          <input class="input" type="password" id="password" name="password" autocomplete="current-password" minlength="8" required>
-          <span class="suffix" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="#333"><path d="M12 5C5.5 5 2 12 2 12s3.5 7 10 7 10-7 10-7-3.5-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
-          </span>
+          <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+          <button type="button" class="suffix pw-toggle" aria-label="Show password" aria-pressed="false" aria-controls="password">
+            <svg viewBox="0 0 24 24" fill="#333" aria-hidden="true"><path d="M12 5C5.5 5 2 12 2 12s3.5 7 10 7 10-7 10-7-3.5-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+          </button>
         </div>
       </div>
 
@@ -55,25 +59,26 @@
           <span class="track"></span>
           Remember me
         </label>
-        <a href="#">Forgot password?</a>
+        <a href="mailto:hello@relay.pt?subject=Relay%20password%20reset">Forgot password?</a>
       </div>
 
       <button type="submit" class="btn btn-primary btn-block">Log in</button>
 
-      <p class="login-footer">Don't have an account? &nbsp;<a href="register.html">Register now</a></p>
+      <p class="login-footer">Don't have an account? &nbsp;<a href="register.html">Sign up now</a></p>
 
+     
       <p class="demo-links">
-        Demo access:
-        <a href="client-profile.html">Client</a>·
-        <a href="courier-active-order.html">Courier</a>·
-        <a href="staff-approvals.html">Staff</a>·
-        <a href="admin-panel.html">Admin</a>
+        Test accounts:
+        <button type="button" class="link-btn" data-demo-email="ana.ferreira@mail.pt">Client</button>·
+        <button type="button" class="link-btn" data-demo-email="joao.silva@mail.pt">Courier</button>·
+        <button type="button" class="link-btn" data-demo-email="marta.costa@relay.pt">Staff</button>·
+        <button type="button" class="link-btn" data-demo-email="rui.almeida@relay.pt">Admin</button>
       </p>
     </form>
   </main>
 
-  <script src="js/data.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/public.js"></script>
 </body>
 </html>

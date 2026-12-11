@@ -6,10 +6,12 @@
   <meta name="description" content="Create a Relay account as a client, courier or staff member.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
   <title>Create your account - Relay</title>
+  <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/public.css">
 </head>
 <body class="register-page">
 
@@ -32,7 +34,8 @@
     <h1>Create your account</h1>
     <p>All fields marked * are required.</p>
 
-    <form id="register-form" action="login.html" method="post" class="flush content">
+   
+    <form id="register-form" method="post" enctype="multipart/form-data" class="flush content">
 
       <!-- 1. Account type -->
       <section class="card">
@@ -68,7 +71,7 @@
         </div>
       </section>
 
-      <!-- 2. Personal details -->
+     
       <section class="card">
         <h2 class="step-title"><b>2</b> • Personal details</h2>
         <div class="form-grid">
@@ -91,9 +94,60 @@
         </div>
       </section>
 
-      <!-- 3. Login details -->
+      
+      <section class="card" id="step-documents" data-courier-only>
+        <h2 class="step-title"><b>3</b> • Documents</h2>
+        <div class="doc-blocks">
+          <div class="doc-block">
+            <h3>Identity document (Citizen card or Passport)</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="id_type">Document type *</label>
+                <select class="select" id="id_type" name="id_type" required>
+                  <option value="">Choose…</option>
+                  <option value="citizen_card">Citizen card</option>
+                  <option value="passport">Passport</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="id_number">Document number *</label>
+                <input class="input white" id="id_number" name="id_number" placeholder="12345678 9 ZZ1" pattern="[A-Za-z0-9][A-Za-z0-9 .\/\-]{4,29}" data-error="Use 5 to 30 letters, numbers, spaces, dots, dashes or slashes" required>
+              </div>
+              <div class="field span-all">
+                <label for="id_expiry">Expiry date *</label>
+                <input class="input white" type="date" id="id_expiry" name="id_expiry" data-future required>
+              </div>
+            </div>
+            <label class="dropzone" title="One PDF or image with both sides, up to 5 MB">
+              <input type="file" name="id_file" accept=".pdf,.jpg,.jpeg,.png" required data-error="Upload your identity document (PDF or JPG)">
+              <span class="dz-text">Front and back — drag or click to upload (PDF, JPG)</span>
+            </label>
+          </div>
+
+          <div class="doc-block">
+            <h3>Driving licence</h3>
+            <div class="form-grid">
+              <div class="field span-all">
+                <label for="licence_number">Licence number *</label>
+                <input class="input white" id="licence_number" name="licence_number" placeholder="P-1234567 8" pattern="[A-Za-z0-9][A-Za-z0-9 .\/\-]{4,29}" data-error="Use 5 to 30 letters, numbers, spaces, dots, dashes or slashes" required>
+              </div>
+              <div class="field span-all">
+                <label for="licence_expiry">Expiry date *</label>
+                <input class="input white" type="date" id="licence_expiry" name="licence_expiry" data-future required>
+              </div>
+            </div>
+            <label class="dropzone" title="One PDF or image with both sides, up to 5 MB">
+              <input type="file" name="licence_file" accept=".pdf,.jpg,.jpeg,.png" required data-error="Upload your driving licence (PDF or JPG)">
+              <span class="dz-text">Front and back — drag or click to upload (PDF, JPG)</span>
+            </label>
+          </div>
+        </div>
+        <p class="text-13 mt-12 text-muted">Staff checks these documents before approving the account.</p>
+      </section>
+
+      <!-- 4. Login details (3 when the account is not a courier) -->
       <section class="card">
-        <h2 class="step-title"><b>3</b> • Login details</h2>
+        <h2 class="step-title"><b data-login-step>4</b> • Login details</h2>
         <div class="form-grid">
           <div class="field span-all">
             <label for="username">Username *</label>
@@ -102,23 +156,24 @@
           </div>
           <div class="field">
             <label for="password">Password *</label>
-            <input class="input white" type="password" id="password" name="password" minlength="8" required>
-            <span class="hint">Min. 8 characters.</span>
+            <input class="input white" type="password" id="password" name="password" minlength="8" autocomplete="new-password" required>
+            <span class="hint">Min. 8 characters, with at least one number.</span>
           </div>
           <div class="field">
             <label for="password2">Confirm password *</label>
-            <input class="input white" type="password" id="password2" name="password2" data-match="password" required>
+            <input class="input white" type="password" id="password2" name="password2" data-match="password" autocomplete="new-password" required>
           </div>
         </div>
       </section>
 
-      <!-- Terms + submit -->
+      
       <section class="card">
         <label class="checkbox">
           <input type="checkbox" name="terms" required data-error="Accept the terms to create your account">
           I agree to the terms of service and Relay storing my data to manage deliveries.
         </label>
-        <p class="text-13 mt-12 text-muted status-note">Client accounts are active right away. Courier accounts stay pending until a Staff member validates them; Staff accounts stay on hold until an Administrator validates them.</p>
+        <!-- js/public.js changes this line with the account type -->
+        <p class="text-13 mt-12 text-muted status-note" data-status-note aria-live="polite">Courier accounts stay pending until Staff validates them.</p>
         <div class="form-actions">
           <button type="submit" class="btn btn-orange">Create account</button>
           <a href="index.html" class="btn btn-ghost">Cancel</a>
@@ -127,8 +182,8 @@
     </form>
   </main>
 
-  <script src="js/data.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/public.js"></script>
 </body>
 </html>

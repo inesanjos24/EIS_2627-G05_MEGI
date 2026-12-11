@@ -3,118 +3,147 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Staff back office: courier validation, vehicle approval and document alerts.">
+  <meta name="description" content="Staff back office: new courier accounts, updated courier documents and the full list of couriers.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
-  <title>Approvals &amp; Alerts - Relay</title>
+  <title>Courier management - Relay</title>
+  <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/public.css">
 </head>
-<body>
+<body data-page="staff-couriers">
   <div class="app">
 
-    <!-- ===== Sidebar ===== -->
+    
     <aside class="sidebar">
       <a href="index.html" class="logo">
         <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
         <span class="logo-text">Re<span>lay</span></span>
       </a>
       <nav class="side-nav">
-        <a href="staff-approvals.html#couriers" class="active">Pending couriers</a>
-        <a href="staff-approvals.html#vehicles">Pending vehicles</a>
-        <a href="staff-approvals.html#fleet">Fleet documents</a>
-        <a href="staff-approvals.html#alerts">Document alerts</a>
+        <a href="staff-approvals.html" class="active">Courier management</a>
+        <a href="staff-vehicles.html">Vehicle management</a>
         <a href="staff-profile.html">Profile</a>
       </nav>
       <a href="login.html" class="logout">← Log out</a>
     </aside>
 
     <div class="main">
-      <!-- ===== Top bar ===== -->
+      
       <header class="topbar">
-        <h1>Approvals &amp; alerts</h1>
+        <h1>Courier management</h1>
         <div class="user-box">
-          <span class="alerts-pill" data-alerts-for="staff">alerts</span>
-          <span class="avatar"></span>
-          <span class="who"><strong>Marta Costa</strong><small>Staff</small></span>
+          <a href="staff-vehicles.html#alerts" class="alerts-pill" data-alerts-pill>alerts</a>
+          <span class="avatar" data-me-avatar></span>
+          <span class="who"><strong data-me-name>…</strong><small data-me-role>Staff</small></span>
         </div>
       </header>
 
-      <main class="content">
-        <section class="grid-3">
-          <article class="card kpi"><small>Pending couriers</small><p class="value blue" data-count="#couriers tr[data-pending]">3</p></article>
-          <article class="card kpi"><small>Pending vehicles</small><p class="value blue" data-count='[data-render="pending-vehicles"] tr[data-pending]'>2</p></article>
-          <article class="card kpi"><small>Document alerts</small><p class="value red" data-count='[data-render="staff-alerts"] .alert-row'>5</p></article>
+      <main class="content" data-staff-content>
+        <section class="grid-4">
+          <article class="card kpi highlight"><small>Pending couriers</small><p class="value" data-count="pending">–</p></article>
+          <article class="card kpi"><small>Active couriers</small><p class="value" data-count="active">–</p></article>
+          <article class="card kpi"><small>Deactivated</small><p class="value" data-count="inactive">–</p></article>
+          <article class="card kpi"><small>Without approved vehicles</small><p class="value" data-count="without_vehicles">–</p></article>
         </section>
 
-        <!-- Document alerts -->
-        <section class="card" id="alerts">
-          <h2 class="card-title">Document alerts</h2>
-          <p class="card-sub">Alert window: documents expired or expiring in the next 3 days, and newly uploaded certificates.</p>
-          <div class="page-alerts" data-render="staff-alerts" aria-live="polite">
-            <noscript>Turn on JavaScript to see the document alerts.</noscript>
-          </div>
-        </section>
-
-        <!-- Couriers pending validation -->
+        
         <section class="card" id="couriers">
           <h2 class="card-title">Couriers pending validation</h2>
-          <p class="card-sub">New courier accounts stay "Pending" until a Staff member validates them.</p>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Name</th><th>NIF</th><th>Email</th><th>Phone</th><th>Registration date</th><th>Actions</th></tr></thead>
-              <tbody>
-                <tr data-pending data-name="Pedro Lima"><td>Pedro Lima</td><td>231 456 789</td><td>pedro.lima@email.pt</td><td>+351 914 111 222</td><td>21/10/2026</td>
-                  <td><div class="actions"><button type="button" class="btn btn-sm btn-primary" data-decision="Approved">✓ Approve</button><button type="button" class="btn btn-sm btn-danger" data-decision="Rejected">✕ Reject</button></div></td></tr>
-                <tr data-pending data-name="Sara Matos"><td>Sara Matos</td><td>209 876 543</td><td>sara.matos@email.pt</td><td>+351 936 222 333</td><td>23/10/2026</td>
-                  <td><div class="actions"><button type="button" class="btn btn-sm btn-primary" data-decision="Approved">✓ Approve</button><button type="button" class="btn btn-sm btn-danger" data-decision="Rejected">✕ Reject</button></div></td></tr>
-                <tr data-pending data-name="Tiago Rocha"><td>Tiago Rocha</td><td>256 111 222</td><td>tiago.rocha@email.pt</td><td>+351 917 444 555</td><td>26/10/2026</td>
-                  <td><div class="actions"><button type="button" class="btn btn-sm btn-primary" data-decision="Approved">✓ Approve</button><button type="button" class="btn btn-sm btn-danger" data-decision="Rejected">✕ Reject</button></div></td></tr>
+              <thead><tr><th>Name</th><th>NIF</th><th>Email</th><th>Registration date</th><th>Documents</th><th>Actions</th></tr></thead>
+              <tbody data-render="pending-couriers">
+                <tr class="st-empty"><td colspan="6">Loading…</td></tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- Vehicles pending approval -->
-        <section class="card" id="vehicles">
-          <h2 class="card-title">Vehicles pending approval</h2>
-          <p class="card-sub">Check the insurance and inspection certificates before approving. A vehicle with an expired document cannot be approved.</p>
+        
+        <section class="card" id="documents">
+          <h2 class="card-title">Updated documents pending validation</h2>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Licence plate</th><th>Type</th><th>Courier</th><th>Capacity</th><th>Insurance</th><th>Inspection</th><th>Documents</th><th>Actions</th></tr></thead>
-              <tbody data-render="pending-vehicles">
-                <tr><td colspan="8">Turn on JavaScript to see the vehicles.</td></tr>
+              <thead><tr><th>Courier</th><th>Document</th><th>Number</th><th>Uploaded on</th><th>File</th><th>Actions</th></tr></thead>
+              <tbody data-render="pending-documents">
+                <tr class="st-empty"><td colspan="6">Loading…</td></tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- Approved fleet with document problems: "disapprove" (forum, 07/10) -->
-        <section class="card" id="fleet">
-          <h2 class="card-title">Approved vehicles — document monitoring</h2>
-          <p class="card-sub">If the courier doesn't upload updated documents by the deadline, Staff can disapprove the vehicle.</p>
+        
+        <section class="card" id="all-couriers">
+          <div class="card-head">
+            <h2 class="card-title">All couriers</h2>
+            <select class="select select-status" data-filter aria-label="Filter by status">
+              <option value="all">Status: All</option>
+              <option value="active">Status: Active</option>
+              <option value="inactive">Status: Deactivated</option>
+            </select>
+          </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Licence plate</th><th>Type</th><th>Courier</th><th>Insurance</th><th>Inspection</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody data-render="fleet-monitor">
-                <tr><td colspan="7">Turn on JavaScript to see the vehicles.</td></tr>
+              <thead><tr><th>Name</th><th>Email</th><th>Member since</th><th>Vehicles</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody data-render="all-couriers">
+                <tr class="st-empty"><td colspan="6">Loading…</td></tr>
               </tbody>
             </table>
           </div>
-          <div class="legend">
-            Legend:
-            <span class="badge badge-red">Expired</span>
-            <span class="badge badge-amber">Expiring (≤ 3 days)</span>
-            <span class="badge badge-green">Valid</span>
-            <span class="badge badge-blue">New document</span>
-          </div>
+          <nav class="pager" data-pager data-noun="courier" aria-label="Pages" hidden></nav>
         </section>
       </main>
     </div>
   </div>
-  <script src="js/data.js"></script>
-  <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
+
+ 
+  <dialog class="modal staff-modal" id="courier-docs" aria-labelledby="courier-docs-title">
+    <div class="modal-head">
+      <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="12" r="1.8"/><path d="M13 10.5h5M13 13.5h4"/></svg></span>
+      <div>
+        <h2 id="courier-docs-title">Courier documents</h2>
+        <p data-dialog-sub></p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="doc-list" data-dialog-body></div>
+  </dialog>
+
+  
+  <dialog class="modal staff-modal" id="courier-vehicles" aria-labelledby="courier-vehicles-title">
+    <div class="modal-head">
+      <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M6 17v2M18 17v2"/><circle cx="7.5" cy="14" r=".8" fill="currentColor"/><circle cx="16.5" cy="14" r=".8" fill="currentColor"/></svg></span>
+      <div>
+        <h2 id="courier-vehicles-title">Approved vehicles</h2>
+        <p data-dialog-sub></p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="doc-list" data-dialog-body></div>
+    <p class="modal-note">Only vehicles approved by Staff are listed. Pending vehicles and documents are reviewed in Vehicle management.</p>
+  </dialog>
+
+ 
+  <dialog class="modal modal-sm" id="confirm-action" aria-labelledby="confirm-title">
+    <div class="modal-head">
+      <span class="modal-icon danger" aria-hidden="true">⊘</span>
+      <div>
+        <h2 id="confirm-title" data-confirm-title>Are you sure?</h2>
+        <p data-confirm-sub></p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <p class="text-14" data-confirm-text></p>
+    <div class="form-actions modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+      <button type="button" class="btn btn-danger" data-confirm-ok>Confirm</button>
+    </div>
+  </dialog>
+
+  <script src="js/api.js"></script>
+  <script src="js/staff.js"></script>
 </body>
 </html>

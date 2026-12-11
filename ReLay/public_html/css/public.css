@@ -1,0 +1,200 @@
+/* =========================================================
+   Relay - Public + Staff area styles (Sprint 2, Raul)
+   ---------------------------------------------------------
+   css/style.css stays frozen with the Sprint 1 tokens; these rules
+   only use those tokens. Loaded by index, login, register and the
+   staff pages. The WP3 pop-up of the courier pages has its own small
+   file, css/dispatch.css (loaded by js/dispatch.js).
+   ========================================================= */
+
+/* ---------- Login ---------- */
+.input-wrap .suffix.pw-toggle {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 28px; height: 28px;
+  right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.input-wrap .suffix.pw-toggle:hover { background: var(--blue-50); }
+.input-wrap .suffix.pw-toggle[aria-pressed="true"] svg { fill: var(--blue); }
+.demo-links .link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--blue);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.login-form .form-alert { margin: 0 0 4px; }
+.form-alert[hidden] { display: none; }   /* .form-alert sets display: grid, which beats [hidden] */
+.login-form button[type="submit"][aria-busy="true"],
+.form-actions .btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+
+/* ---------- Register: documents of the courier (step 3) ---------- */
+.doc-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.doc-block { display: grid; gap: 12px; align-content: start; }
+.doc-block h3 { font-size: 14px; font-weight: 500; }
+.doc-block .form-grid { gap: 12px; }
+.doc-block .dropzone { min-height: 84px; font-size: 12px; color: var(--gray-700); }
+.doc-block .select { background-color: #fff; }   /* same as the .input.white fields of the form */
+
+/* ---------- Home: Relay in numbers ---------- */
+.stat-card .value.is-loading { color: var(--gray-300); }
+.stat-card .progress > span { width: 0; transition: width .6s ease; }
+/* routes made today (statement), under the Figma cards */
+.stats-today {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  margin: 22px auto 0;
+  padding: 8px 14px;
+  border: 1px solid #dfe8fb;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 14px;
+  color: var(--gray-700);
+}
+.stats-today[hidden] { display: none; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px var(--green-50); }
+
+/* ---------- Staff: filter, pager, pop-ups (same look as the admin pages) ---------- */
+/* blue KPI card: same size as the others (style.css gives .card.highlight a 3px ring) */
+.card.kpi.highlight { box-shadow: var(--shadow); }
+
+.select-status {
+  width: auto;
+  height: 34px;
+  padding-right: 34px;
+  background-color: #fff;
+  border-color: var(--gray-200);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 14px; font-size: 13px; }
+.pager button {
+  min-width: 32px; height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  cursor: pointer;
+}
+.pager button[aria-current="page"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.pager button:disabled { opacity: .45; cursor: not-allowed; }
+.pager .info { margin-right: auto; color: var(--gray-600); }
+.pager .gap { padding: 0 2px; color: var(--gray-600); }
+
+.modal.modal-sm { width: min(460px, calc(100% - 32px)); }
+.modal-icon.danger { background: var(--red-50); color: var(--red); }
+.modal-icon.amber { background: var(--amber-50); color: var(--amber); }
+.modal .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.modal [hidden] { display: none !important; }
+
+/* status text of the full lists */
+.status-off { color: var(--red); }
+.status-wait { color: var(--amber); }
+.status-ok { color: var(--green); }
+
+/* tables: a date in plain text, or only a tag (New document / Expired / Expiring) */
+.table td .badge { padding: 3px 9px; font-size: 11px; }
+
+.st-empty td { color: var(--gray-600); }
+.table td .btn-link { font-size: 12px; }
+.table td .why { display: block; max-width: 220px; margin-top: 4px; white-space: normal; font-size: 11px; color: var(--red); }
+.table tr.row-new td { background: #f2fbf5; }
+
+/* Document alerts (Figma): coloured row, white badge, one outlined button.
+   An alert whose button was used is read: it stays, a little lighter. */
+.page-alerts .alert-row { margin-bottom: 0; padding: 12px 16px; border-radius: 8px; }
+.page-alerts .alert-row > .badge { min-width: 66px; justify-content: center; }
+.alert-row .alert-actions { margin-left: auto; display: flex; gap: 6px; }
+.alert-row .alert-actions .btn { margin-left: 0; background: #fff; }
+.alert-row.is-read { opacity: .72; }
+.alert-row.is-read strong { font-weight: 400; }
+.alerts-pill.has-unread { background: var(--blue-50); color: var(--blue); }
+a.alerts-pill { color: inherit; text-decoration: none; }
+a.alerts-pill.has-unread { color: var(--blue); }
+
+/* Pop-ups of the staff pages (Figma: Courier documents, Approved vehicles, Vehicle documents) */
+.staff-modal .modal-head { margin-bottom: 22px; }
+.staff-modal .modal-head h2 { font-size: 24px; }
+.doc-list { display: grid; gap: 12px; }
+.doc-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 14px 18px;
+  border: 1px solid #e3e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+.doc-item strong { display: block; font-weight: 500; font-size: 15px; }
+.doc-item small { display: block; margin-top: 2px; font-size: 13px; color: var(--gray-600); }
+.doc-item .file { display: inline-block; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--blue); text-decoration: underline; }
+.doc-item.is-bad { border-color: #f5c2c2; }
+.doc-item > .badge { padding: 4px 11px; font-size: 13px; }
+.review-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--gray-700);
+}
+.review-row .actions { display: flex; gap: 8px; }
+.review-row .btn { padding: 7px 14px; font-size: 14px; }
+.review-row .why { flex-basis: 100%; margin: 0; text-align: center; font-size: 12px; color: var(--red); }
+.modal-note {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--blue-50);
+  font-size: 13px;
+  color: var(--blue);
+}
+
+/* small message after an action */
+.relay-toast {
+  position: fixed;
+  right: 20px; bottom: 20px;
+  z-index: 50;
+  max-width: min(420px, calc(100% - 40px));
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--navy);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 12px 30px rgba(17, 24, 39, .25);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+}
+.relay-toast.show { opacity: 1; transform: none; }
+.relay-toast.error { background: var(--red); }
+
+/* the account can't use the page (403) */
+.access-note { padding: 18px 20px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .doc-blocks { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  [data-staff-content] .alert-row { flex-wrap: wrap; }
+  [data-staff-content] .alert-row .alert-actions { width: 100%; }
+  .doc-item { grid-template-columns: 1fr; }
+  .doc-item > .badge { justify-self: start; }
+  .card-head { flex-wrap: wrap; }
+  .pager { flex-wrap: wrap; }
+  .pager .info { flex-basis: 100%; }
+}
