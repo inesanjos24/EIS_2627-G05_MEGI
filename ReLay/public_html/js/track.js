@@ -1,7 +1,6 @@
 (function () {
   "use strict";
 
-  var D = window.RelayData;
   var V = window.RelayValidation;
 
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -23,7 +22,7 @@
   }
 
   var page = $("[data-track-page]");
-  if (!page || !D || !V) { return; }
+  if (!page || !V) { return; }
 
   var form = $("#track-search");
   var input = $("#order-number");
@@ -33,18 +32,12 @@
   var chip = $("[data-track-chip]");
   var distanceBox = $("[data-track-distance]");
 
-  var fromDatabase = /^https?:$/.test(window.location.protocol);
-
   function notFound(number) {
     return "We couldn't find order #" + number + ". Check the number and try again.";
   }
 
-  // the order comes from api/tracking.php; js/data.js is only used when the page is opened as a file
+  // the order comes from api/tracking.php (public: only the order number is needed)
   function findOrder(number) {
-    if (!fromDatabase) {
-      var o = D.clientOrders.filter(function (x) { return x.id === number; })[0];
-      return o ? Promise.resolve(o) : Promise.reject(new Error(notFound(number)));
-    }
     return fetch("api/tracking.php?order=" + number, { headers: { "Accept": "application/json" } })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (json) {
@@ -56,12 +49,7 @@
       });
   }
 
-  // the items of an order from the database carry their weight; js/data.js only has the ref
-  function itemWeight(it) {
-    if (typeof it.weight_kg === "number") { return it.weight_kg; }
-    var p = D.clientProducts.filter(function (x) { return x.ref === it.ref; })[0];
-    return p ? p.weight_kg : 0;
-  }
+  function itemWeight(it) { return Number(it.weight_kg) || 0; }
 
   function track(number) {
     findOrder(number).then(show, function (err) {

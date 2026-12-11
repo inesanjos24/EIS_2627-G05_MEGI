@@ -1,16 +1,23 @@
+/* js/client.js — client area: client-orders, client-products, client-profile, client-edit-profile
+   Everything comes from the database through js/api.js:
+     api/orders.php, api/products.php, api/profile.php, api/settings.php,
+     api/location-requests.php and api/alerts.php (number of new alerts) */
 (function () {
   "use strict";
 
-  var D = window.RelayData;
   var V = window.RelayValidation;
-  if (!D || !V) { return; }
+  var API = window.RelayAPI;
+  if (!V || !API) { return; }
+
+  // the client's orders and products, filled by the API; js/payment.js reads the same lists
+  var D = window.RelayData = { clientOrders: [], clientProducts: [] };
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
   function esc(text) {
     var div = document.createElement("div");
-    div.textContent = text;
+    div.textContent = text == null ? "" : text;
     return div.innerHTML;
   }
 
@@ -20,12 +27,7 @@
 
   function coords(p) { return (p.lat.toFixed(4) + ", " + p.lng.toFixed(4)).replace(/-/g, "−"); }
 
-  function nowTime() {
-    var d = new Date();
-    return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-  }
-
-  // a deleted product is no longer in the list, but the orders from the database still carry its data
+  // a deleted product is no longer in the list, but the orders still carry its data
   function product(ref) {
     var p = D.clientProducts.filter(function (x) { return x.ref === ref; })[0];
     if (p) { return p; }
@@ -56,16 +58,28 @@
     return t.items + (t.items === 1 ? " item" : " items") + " · " + kg(t.kg) + " · " + m3(t.m3);
   }
 
-  // in how many orders a product appears
-  function timesUsed(ref) {
-    return D.clientOrders.filter(function (o) {
-      return o.items.some(function (it) { return it.ref === ref; });
-    }).length;
-  }
-
   function isActive(o) { return ["pending", "initiated", "in_progress", "rto_hold"].indexOf(o.status) !== -1; }
   // WP1: a pending order is hidden from couriers until it is paid (orders.paid_at)
   function awaitingPayment(o) { return o.status === "pending" && o.paid === false; }
+
+  // in how many orders a product appears (the server counts them, also the closed ones)
+  function timesUsed(p) { return p.orders || 0; }
+  function inActiveOrders(ref) {
+    return D.clientOrders.filter(function (o) {
+      return isActive(o) && o.items.some(function (it) { return it.ref === ref; });
+    }).length;
+  }
+
+  // field errors of a 422 answer next to the inputs, and the message at the bottom of the form
+  function serverErrors(form, err) {
+    if (err.fields) {
+      Object.keys(err.fields).forEach(function (name) {
+        var input = form.elements[name];
+        if (input) { V.clearError(input); V.showError(input, err.fields[name]); }
+      });
+    }
+    V.showAlert(form, "error", "<strong>" + esc(err.message) + "</strong>");
+  }
 
   var STATUS = {
     pending:     { badge: "badge-gray",  label: "Pending" },
@@ -90,9 +104,10 @@
       in_progress: ["done", "done", "current", ""],
       rto_hold:    ["done", "done", "cancelled", ""],
       completed:   ["done", "done", "done", "done"],
-      cancelled:   ["done", "done", "current", "cancelled"]
+      cancelled:   ["done", "done", "current", "cancelled"],
+      returned:    ["done", "done", "done", "cancelled"]
     }[o.status];
-    var last = o.status === "cancelled" ? "Cancelled" : "Completed";
+    var last = o.status === "cancelled" ? "Cancelled" : o.status === "returned" ? "Returned" : "Completed";
     return '<div class="steps steps-4" aria-label="Order status: ' + STATUS[o.status].label.replace(/[✓●] /, "") + '">' +
       '<span class="' + cls[0] + '">Pending</span>' +
       '<span class="' + cls[1] + '">Initiated</span>' +
@@ -115,10 +130,8 @@
     var products = D.clientProducts;
     var w = products.reduce(function (s, p) { return s + p.weight_kg; }, 0);
     var v = products.reduce(function (s, p) { return s + p.volume_m3; }, 0);
-    var used = products.filter(function (p) { return timesUsed(p.ref) > 0; }).length;
-    var usedActive = products.filter(function (p) {
-      return active.some(function (o) { return o.items.some(function (it) { return it.ref === p.ref; }); });
-    }).length;
+    var used = products.filter(function (p) { return timesUsed(p) > 0; }).length;
+    var usedActive = products.filter(function (p) { return inActiveOrders(p.ref) > 0; }).length;
 
     var values = {
       "active": active.length,
@@ -190,7 +203,8 @@
       var past = D.clientOrders.filter(function (o) { return !isActive(o); });
       var limit = Number(tbody.getAttribute("data-limit")) || past.length;
       var showAll = tbody.hasAttribute("data-show-all");
-      tbody.innerHTML = (showAll ? past : past.slice(0, limit)).map(historyRow).join("");
+      tbody.innerHTML = (showAll ? past : past.slice(0, limit)).map(historyRow).join("") ||
+        '<tr><td colspan="7" class="text-muted">No closed orders yet.</td></tr>';
     });
   }
 
@@ -203,7 +217,7 @@
       renderHistory();
     });
   });
-  
+
   var orderForm = $("#new-order-form");
   var savedSelect = $("#saved-product");
 
@@ -211,7 +225,7 @@
     if (!savedSelect) { return; }
     savedSelect.innerHTML = '<option value="">Choose a product…</option>' +
       D.clientProducts.map(function (p) {
-        return '<option value="' + p.ref + '">' + esc(p.description) + " — " + kg(p.weight_kg) + "</option>";
+        return '<option value="' + esc(p.ref) + '">' + esc(p.description) + " — " + kg(p.weight_kg) + "</option>";
       }).join("");
   }
 
@@ -225,7 +239,7 @@
     function renderLines() {
       lines.innerHTML = orderLines.map(function (l) {
         var p = product(l.ref);
-        return '<li class="product-line" data-ref="' + l.ref + '">' +
+        return '<li class="product-line" data-ref="' + esc(l.ref) + '">' +
           '<span class="stepper">' +
             '<button type="button" class="qty-btn" data-step="-1" aria-label="One less ' + esc(p.description) + '"' + (l.qty <= 1 ? " disabled" : "") + ">−</button>" +
             '<span class="qty">' + l.qty + "</span>" +
@@ -243,7 +257,6 @@
 
     /* Estimated price: Fee_base + km × Rate_km + MAX(kg, m³ × 200) × Rate_kg.
        Only an estimate: the server calculates the real price (OrderService). */
-    var ON_SERVER = /^https?:$/.test(window.location.protocol);
     var rates = { fee_base: 2.5, rate_km: 0.4, rate_kg: 0.3 };   // spec defaults until api/settings.php answers
     var estimateBox = $("[data-estimate]", orderForm);
     var distanceField = $('[data-route-info] [data-field="distance"]');
@@ -281,12 +294,9 @@
     if (distanceField && window.MutationObserver) {
       new MutationObserver(renderEstimate).observe(distanceField, { childList: true, characterData: true, subtree: true });
     }
-    if (ON_SERVER) {
-      fetch("api/settings.php", { credentials: "same-origin", headers: { "Accept": "application/json" } })
-        .then(function (res) { return res.ok ? res.json() : null; })
-        .then(function (json) { if (json && json.data) { rates = json.data; renderEstimate(); } })
-        .catch(function () { /* keep the defaults */ });
-    }
+    API.get("api/settings.php").then(function (res) {
+      if (res.data) { rates = res.data; renderEstimate(); }
+    }).catch(function () { /* keep the defaults */ });
 
     function resetLines() {
       // only products this client really has (a new client has none)
@@ -342,15 +352,6 @@
       return problems;
     });
 
-    function addOrderCard(id, order) {
-      order.id = id;
-      D.clientOrders.unshift(order);
-      renderActive();
-      renderKpis();
-      var card = $("#order-" + id);
-      if (card) { card.classList.add("row-new"); }
-    }
-
     function finishForm(type, html) {
       var alert = $(".form-alert", orderForm);
       if (alert) {
@@ -370,39 +371,23 @@
         var el = $('[data-field="' + name + '"]');
         return el ? el.textContent : "Selected point";
       };
-      var order = {
-        status: "pending", paid: false, created_at: "Today, " + nowTime(), updated: "Today, " + nowTime(),
+      var body = {
         origin: { name: fieldText("origin-name"), lat: V.toNumber($("#o-lat").value), lng: V.toNumber($("#o-lng").value) },
         dest: { name: fieldText("dest-name"), lat: V.toNumber($("#d-lat").value), lng: V.toNumber($("#d-lng").value) },
         items: orderLines.map(function (l) { return { ref: l.ref, qty: l.qty }; }),
-        courier: null, vehicle: null
+        distance_km: currentKm()
       };
 
-      if (!ON_SERVER || !window.RelayPayment) {
-        // page opened as a file (Sprint 1 mock-up): the order only lives in the page
-        var localId = Math.max.apply(null, D.clientOrders.map(function (o) { return o.id; })) + 1;
-        addOrderCard(localId, order);
-        e.detail.message = "Order #" + localId + " saved with status \"Pending\". Open the site through XAMPP to pay it.";
-        setTimeout(function () { finishForm("success", "<strong>✓</strong> " + e.detail.message); }, 0);
-        return;
-      }
-
       e.detail.message = "Saving the order…";
-      fetch("api/orders.php", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ origin: order.origin, dest: order.dest, items: order.items, distance_km: currentKm() })
-      }).then(function (res) {
-        return res.json().catch(function () { return {}; }).then(function (json) {
-          if (!res.ok || !json.data) { throw new Error(json.error || "Could not save the order (HTTP " + res.status + ")."); }
-          return json.data;
+      API.post("api/orders.php", body).then(function (res) {
+        var id = res.data.id;
+        return loadOrders().then(function () {
+          var card = $("#order-" + id);
+          if (card) { card.classList.add("row-new"); }
+          finishForm("success", "<strong>✓</strong> Order #" + id + " saved with status \"Pending\". " +
+            "Couriers only see it after the payment is confirmed.");
+          if (window.RelayPayment) { window.RelayPayment.open(id); }
         });
-      }).then(function (saved) {
-        addOrderCard(saved.id, order);
-        finishForm("success", "<strong>✓</strong> Order #" + saved.id + " saved with status \"Pending\". " +
-          "Couriers only see it after the payment is confirmed.");
-        window.RelayPayment.open(saved.id);
       }).catch(function (err) {
         finishForm("error", "<strong>The order was not saved.</strong> <span>" + esc(err.message) + "</span>");
       });
@@ -414,7 +399,10 @@
 
     resetLines();
   }
-  
+
+  /* Products (client-products.html): saved through api/products.php.
+     A product used in an order can't be edited (it would change past orders);
+     it can be deleted once no open order uses it (soft delete). */
   var productForm = $("#product-form");
   var productTable = $('[data-render="client-products"]');
   var editingRef = null;
@@ -422,27 +410,42 @@
   function renderProducts() {
     if (!productTable) { return; }
     productTable.innerHTML = D.clientProducts.slice().reverse().map(function (p) {
-      var n = timesUsed(p.ref);
-      var locked = n > 0;
-      var why = locked ? ' disabled title="Used in ' + n + (n === 1 ? " order" : " orders") + ' — it can\'t be changed"' : "";
-      return '<tr' + (locked ? ' class="row-locked"' : "") + ' data-ref="' + p.ref + '"><td>' + p.ref + "</td><td>" + esc(p.description) +
+      var n = timesUsed(p);
+      var open = inActiveOrders(p.ref);
+      var noEdit = n ? ' disabled title="Used in ' + n + (n === 1 ? " order" : " orders") + ' — it can\'t be changed"' : "";
+      var noDelete = open ? ' disabled title="In ' + open + (open === 1 ? " order" : " orders") + ' not delivered yet"' : "";
+      return '<tr' + (n ? ' class="row-locked"' : "") + ' data-ref="' + esc(p.ref) + '"><td>' + esc(p.ref) + "</td><td>" + esc(p.description) +
         "</td><td>" + esc(p.category) + "</td><td>" + kg(p.weight_kg) + "</td><td>" + m3(p.volume_m3) + "</td><td>" +
         (n ? n + (n === 1 ? " order" : " orders") : "—") + '</td><td><div class="actions">' +
-        '<button type="button" class="btn btn-sm btn-outline" data-edit="' + p.ref + '"' + why + ">Edit</button>" +
-        '<button type="button" class="btn btn-sm btn-danger" data-delete="' + p.ref + '"' + why + ">Delete</button>" +
+        '<button type="button" class="btn btn-sm btn-outline" data-edit="' + esc(p.ref) + '"' + noEdit + ">Edit</button>" +
+        '<button type="button" class="btn btn-sm btn-danger" data-delete="' + esc(p.ref) + '"' + noDelete + ">Delete</button>" +
         "</div></td></tr>";
     }).join("") || '<tr><td colspan="7" class="text-muted">No products yet. Register your first product above.</td></tr>';
   }
 
+  function productsChanged() {
+    renderProducts();
+    fillSavedProducts();
+    renderKpis();
+  }
+
+  function productBody(prefix) {
+    return {
+      description: $("#" + prefix + "-desc").value.trim(),
+      category: $("#" + prefix + "-cat").value,
+      weight_kg: V.toNumber($("#" + prefix + "-weight").value),
+      volume_m3: V.toNumber($("#" + prefix + "-vol").value)
+    };
+  }
+
   function stopEditing() {
     editingRef = null;
-    if (!productForm) { return; }
-    $("[data-form-title]").textContent = "Register a product";
-    $("#product-submit").textContent = "+ Add product";
   }
-  
+
   if (productForm) {
-    // the same description can't be registered twice
+    productForm.removeAttribute("action");   // saved by the API, the page stays
+
+    // the same description can't be registered twice (the server checks it too)
     V.addRule(productForm, function () {
       var name = $("#p-desc").value.trim().toLowerCase();
       var dup = D.clientProducts.some(function (p) { return p.description.toLowerCase() === name; });
@@ -450,19 +453,20 @@
     });
 
     productForm.addEventListener("relay:valid", function (e) {
-      var last = D.clientProducts.length ? Number(D.clientProducts[D.clientProducts.length - 1].ref.slice(2)) : 0;
-      var p = {
-        ref: "P-" + ("00" + (last + 1)).slice(-3),
-        description: $("#p-desc").value.trim(),
-        category: $("#p-cat").value,
-        weight_kg: V.toNumber($("#p-weight").value),
-        volume_m3: V.toNumber($("#p-vol").value),
-        created_at: new Date().toLocaleDateString("pt-PT")
-      };
-      D.clientProducts.push(p);
-      e.detail.message = "\"" + p.description + "\" registered as " + p.ref + ". You can now add it to your orders.";
-      renderProducts();
-      renderKpis();
+      e.detail.message = null;
+      var save = $('[type="submit"]', productForm);
+      save.disabled = true;
+      API.post("api/products.php", productBody("p")).then(function (res) {
+        var p = res.data;
+        D.clientProducts.push(p);
+        productsChanged();
+        productForm.relayKeepAlert = true;
+        productForm.reset();
+        V.showAlert(productForm, "success", "<strong>✓</strong> \"" + esc(p.description) + "\" registered as " + esc(p.ref) +
+          ". You can now add it to your orders.");
+      }).catch(function (err) {
+        serverErrors(productForm, err);
+      }).then(function () { save.disabled = false; });
     });
   }
 
@@ -492,15 +496,19 @@
     });
 
     editForm.addEventListener("relay:valid", function (e) {
-      var p = product(editingRef);
-      p.description = $("#ep-desc").value.trim();
-      p.category = $("#ep-cat").value;
-      p.weight_kg = V.toNumber($("#ep-weight").value);
-      p.volume_m3 = V.toNumber($("#ep-vol").value);
-      e.detail.message = null;   // no message: the pop-up closes and the table shows the change
-      closeDialog(editDialog);
-      renderProducts();
-      renderKpis();
+      e.detail.message = null;
+      var body = productBody("ep");
+      body.ref = editingRef;
+      API.put("api/products.php", body).then(function (res) {
+        var list = D.clientProducts;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].ref === res.data.ref) { list[i] = res.data; }
+        }
+        closeDialog(editDialog);
+        productsChanged();
+      }).catch(function (err) {
+        serverErrors(editForm, err);
+      });
     });
 
     editDialog.addEventListener("close", stopEditing);
@@ -516,16 +524,20 @@
       }
       if (del) {
         var d = product(del.getAttribute("data-delete"));
-        if (window.confirm("Delete \"" + d.description + "\" (" + d.ref + ")?")) {
+        if (!window.confirm("Delete \"" + d.description + "\" (" + d.ref + ")?")) { return; }
+        del.disabled = true;
+        API.del("api/products.php", { ref: d.ref }).then(function () {
           D.clientProducts.splice(D.clientProducts.indexOf(d), 1);
-          renderProducts();
-          renderKpis();
-        }
+          productsChanged();
+        }).catch(function (err) {
+          del.disabled = false;
+          window.alert(err.message);
+        });
       }
     });
   }
-  
-    function openDialog(dialog) {
+
+  function openDialog(dialog) {
     if (dialog.showModal) { dialog.showModal(); } else { dialog.setAttribute("open", ""); }
   }
   function closeDialog(dialog) {
@@ -539,7 +551,17 @@
     dialog.addEventListener("click", function (e) { if (e.target === dialog) { closeDialog(dialog); } });
   });
 
-  var SIGNATURE_SVG = '<svg viewBox="0 0 200 80" aria-hidden="true"><path d="M10 55c15-30 25-35 30-20s-5 25 5 15 20-40 30-25-10 30 5 20 15-25 25-15 5 15 15 8 20-15 30-10 20 5 35-5" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  // the e-POD images the courier saved (api/orders.php?epod=…): the signature and/or the photo
+  function epodThumbs(o) {
+    var files = o.epod_files || {};
+    var kinds = ["signature", "photo"].filter(function (k) { return files[k]; });
+    if (!kinds.length) { return '<div class="epod-thumb">No image</div>'; }
+    return kinds.map(function (k) {
+      var label = k === "photo" ? "Delivery photo" : "Digital signature";
+      return '<a class="epod-thumb" href="api/orders.php?epod=' + o.id + "&file=" + k + '" target="_blank" rel="noopener" title="Open the ' +
+        label.toLowerCase() + ' in a new tab"><img src="api/orders.php?epod=' + o.id + "&file=" + k + '" alt="' + label + " of order #" + o.id + '"></a>';
+    }).join("");
+  }
 
   var detailsDialog = $("#order-details");
   if (detailsDialog) {
@@ -550,30 +572,35 @@
       if (!o) { return; }
       var t = totals(o);
       var cancelled = o.status === "cancelled";
+      var returned = o.status === "returned";
 
       $("[data-details-sub]", detailsDialog).textContent = cancelled
         ? "Products, route and reason for a cancelled order."
-        : "Products, route and proof of delivery of a completed order.";
+        : returned ? "Products and route of an order returned to the origin."
+          : "Products, route and proof of delivery of a completed order.";
 
       var items = o.items.map(function (it) {
-        var p = product(it.ref);
+        var p = product(it.ref) || { description: it.ref, category: "", weight_kg: 0, volume_m3: 0 };
         return '<li><span class="qty">' + it.qty + '×</span><span class="what"><strong>' + esc(p.description) +
-          "</strong><small>" + esc(p.category) + " · " + p.ref + '</small></span><span class="meta">' +
+          "</strong><small>" + esc(p.category) + " · " + esc(it.ref) + '</small></span><span class="meta">' +
           kg(it.qty * p.weight_kg) + " · " + m3(it.qty * p.volume_m3) + "</span></li>";
       }).join("");
 
+      var attempts = o.attempts || [];
       var ending = cancelled
-        ? "<h4>Cancellation</h4><div class=\"cancel-box\"><strong>Delivery attempts limit reached (" + o.attempts.length + " of 2)</strong>" +
-          o.attempts.map(function (a, i) { return "<p>Attempt " + (i + 1) + " · " + esc(a) + "</p>"; }).join("") +
+        ? "<h4>Cancellation</h4><div class=\"cancel-box\"><strong>Delivery attempts limit reached (" + attempts.length + " of 2)</strong>" +
+          attempts.map(function (a, i) { return "<p>Attempt " + (i + 1) + " · " + esc(a) + "</p>"; }).join("") +
           "<p>No proof of delivery — the order was not delivered.</p></div>"
-        : "<h4>Proof of delivery (e-POD)</h4><div class=\"epod-box\"><div class=\"epod-thumb\">" +
-          (o.epod === "photo" ? "Photo" : SIGNATURE_SVG) + "</div><div><strong>" +
-          (o.epod === "photo" ? "Delivery photo" : "Digital signature") + "</strong><small>Submitted " + esc(o.closed_at) +
-          " by " + esc(o.courier) + '</small><button type="button" class="btn-link text-13" data-expand>View full size</button></div></div>';
+        : returned
+          ? "<h4>Return to origin</h4><div class=\"cancel-box\"><strong>The weight did not match the declared weight</strong>" +
+            "<p>The order went back to " + esc(o.origin.name) + ".</p></div>"
+          : "<h4>Proof of delivery (e-POD)</h4><div class=\"epod-box\"><div class=\"epod-images\">" + epodThumbs(o) + "</div><div><strong>" +
+            (o.epod === "photo" ? "Delivery photo" : "Digital signature") + "</strong><small>Submitted " + esc(o.closed_at) +
+            " by " + esc(o.courier) + '</small><button type="button" class="btn-link text-13" data-expand>View full size</button></div></div>';
 
       $("[data-details-body]", detailsDialog).innerHTML =
-        '<div class="oc-head"><h3>Order #' + o.id + "</h3>" + (cancelled
-          ? '<span class="badge badge-red">✕ Cancelled</span>'
+        '<div class="oc-head"><h3>Order #' + o.id + "</h3>" + (cancelled || returned
+          ? '<span class="badge badge-red">✕ ' + (cancelled ? "Cancelled" : "Returned") + "</span>"
           : '<span class="badge badge-green">✓ Completed</span>') + "</div>" +
         steps(o) +
         '<dl class="detail-grid">' +
@@ -582,7 +609,7 @@
           detail("Courier", esc(o.courier || "—")) +
           detail("Vehicle", esc(o.vehicle || "—")) +
           detail("Ordered on", esc(o.created_at)) +
-          detail(cancelled ? "Cancelled on" : "Delivered on", esc(o.closed_at)) +
+          detail(cancelled ? "Cancelled on" : returned ? "Returned on" : "Delivered on", esc(o.closed_at)) +
         "</dl>" +
         "<div><h4>Products in this order</h4><ul class=\"item-list\">" + items +
         '<li class="total"><span>Total</span><span>' + totalsText(t) + "</span></li></ul></div>" +
@@ -598,12 +625,16 @@
       btn.textContent = box.classList.toggle("expanded") ? "Show smaller" : "View full size";
     });
   }
-  
+
+  /* Track pop-up: the courier's last shared location, and "Request location"
+     (api/location-requests.php). The courier answers on his page; until then
+     the page asks every few seconds whether the answer arrived. */
   var trackDialog = $("#track-order");
   var trackMap = null;
   var trackLayers = null;
   var trackedOrder = null;
-  var replyTimer = null;
+  var pollTimer = null;
+  var POLL_MS = 5000;
 
   var VAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/></svg>';
 
@@ -615,61 +646,102 @@
       return;
     }
     if (!trackMap) {
-      var asFile = window.location.protocol === "file:";
       trackMap = L.map(box, { scrollWheelZoom: false, zoomSnap: 0.25 });
-      L.tileLayer(asFile
-        ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
-        : "https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        attribution: asFile ? 'Tiles &copy; <a href="https://www.esri.com">Esri</a>'
-                            : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       }).addTo(trackMap);
       trackLayers = L.layerGroup().addTo(trackMap);
     }
     trackLayers.clearLayers();
     var origin = [o.origin.lat, o.origin.lng];
     var dest = [o.dest.lat, o.dest.lng];
-    var here = [o.lastLocation.lat, o.lastLocation.lng];
+    var points = [origin, dest];
 
-    L.polyline([origin, here], { color: "#2563eb", weight: 4 }).addTo(trackLayers);
-    L.polyline([here, dest], { color: "#2563eb", weight: 4, opacity: 0.7, dashArray: "2 8" }).addTo(trackLayers);
-
-    function dot(point, color, label) {
-      L.circleMarker(point, { radius: 7, color: "#fff", weight: 3, fillColor: color, fillOpacity: 1 })
+    function dot(point, label) {
+      L.circleMarker(point, { radius: 7, color: "#fff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 })
         .bindTooltip(label, { permanent: true, direction: "top", offset: [0, -8], className: "route-label" })
         .addTo(trackLayers);
     }
-    dot(origin, "#2563eb", "Origin · " + o.origin.name);
-    dot(dest, "#2563eb", "Destination");
 
-    L.marker(here, {
-      icon: L.divIcon({ className: "", html: '<span class="courier-pin">' + VAN_SVG + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }),
-      title: "Courier"
-    }).bindTooltip(esc(o.courier) + " · " + esc(o.vehicle.replace(" · ", " ")) + "<br>" + esc(o.lastLocation.place) +
-      "<br><small>Shared by the courier at " + o.lastLocation.at + "</small>",
-      { permanent: true, direction: "top", offset: [0, -16], className: "route-label" }).addTo(trackLayers);
+    if (o.lastLocation) {
+      var here = [o.lastLocation.lat, o.lastLocation.lng];
+      points.push(here);
+      L.polyline([origin, here], { color: "#2563eb", weight: 4 }).addTo(trackLayers);
+      L.polyline([here, dest], { color: "#2563eb", weight: 4, opacity: 0.7, dashArray: "2 8" }).addTo(trackLayers);
+      L.marker(here, {
+        icon: L.divIcon({ className: "", html: '<span class="courier-pin">' + VAN_SVG + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }),
+        title: "Courier"
+      }).bindTooltip(esc(o.courier) + (o.vehicle ? " · " + esc(o.vehicle.replace(" · ", " ")) : "") +
+        (o.lastLocation.place ? "<br>" + esc(o.lastLocation.place) : "") +
+        "<br><small>Shared by the courier at " + esc(o.lastLocation.at) + "</small>",
+        { permanent: true, direction: "top", offset: [0, -16], className: "route-label" }).addTo(trackLayers);
+    } else {
+      L.polyline([origin, dest], { color: "#2563eb", weight: 4, opacity: 0.7, dashArray: "2 8" }).addTo(trackLayers);
+    }
+    dot(origin, "Origin · " + esc(o.origin.name));
+    dot(dest, "Destination");
 
     setTimeout(function () {
       trackMap.invalidateSize();
-      trackMap.fitBounds(L.latLngBounds([origin, dest, here]), { padding: [36, 36] });
+      trackMap.fitBounds(L.latLngBounds(points), { padding: [36, 36] });
     }, 50);
   }
 
-  function setRequestBox(state, o) {
+  function setRequestBox(state, o, at) {
     var box = $("[data-request]", trackDialog);
     var btn = $("[data-request-btn]", trackDialog);
     box.classList.toggle("pending", state === "pending");
+    btn.disabled = state === "pending" || state === "sending";
     if (state === "pending") {
-      $("strong", box).textContent = "Request sent at " + o.requestedAt + " — waiting for " + o.courier;
+      $("strong", box).textContent = "Request sent at " + at + " — waiting for " + o.courier;
       $("small", box).textContent = "The map updates when the courier replies.";
       btn.textContent = "Request pending…";
-      btn.disabled = true;
+    } else if (state === "sending") {
+      btn.textContent = "Sending…";
     } else {
-      $("strong", box).textContent = "Courier location shared at " + o.lastLocation.at;
+      $("strong", box).textContent = o.lastLocation
+        ? "Courier location shared at " + o.lastLocation.at
+        : "No location shared yet";
       $("small", box).textContent = "The courier sends his latest position when you request it.";
       btn.textContent = "⌖ Request location";
-      btn.disabled = false;
     }
+  }
+
+  function stopPolling() {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+
+  // the newest request of the order: still waiting → keep asking; answered → show it
+  function showRequest(o, r) {
+    if (trackedOrder !== o) { return; }
+    if (r && !r.answered) {
+      setRequestBox("pending", o, r.requested_at);
+      stopPolling();
+      pollTimer = setTimeout(function () { checkRequest(o); }, POLL_MS);
+      return;
+    }
+    stopPolling();
+    if (r && r.location) {
+      var changed = !o.lastLocation || o.lastLocation.at !== r.location.at ||
+        o.lastLocation.lat !== r.location.lat || o.lastLocation.lng !== r.location.lng;
+      o.lastLocation = r.location;
+      if (changed) {
+        o.updated = "Today, " + r.location.at;
+        renderActive();
+        drawTrackMap(o);
+      }
+    }
+    setRequestBox("shared", o);
+  }
+
+  function checkRequest(o) {
+    API.get("api/location-requests.php?order=" + o.id).then(function (res) {
+      showRequest(o, res.data);
+    }).catch(function () {
+      if (trackedOrder === o) { pollTimer = setTimeout(function () { checkRequest(o); }, POLL_MS); }
+    });
   }
 
   if (trackDialog) {
@@ -677,7 +749,7 @@
       var btn = e.target.closest("[data-track]");
       if (!btn) { return; }
       var o = findOrder(btn.getAttribute("data-track"));
-      if (!o || !o.lastLocation) { return; }
+      if (!o) { return; }
       trackedOrder = o;
       var t = totals(o);
       $("[data-track-title]", trackDialog).textContent = "Order #" + o.id;
@@ -686,86 +758,143 @@
         detail("Origin", esc(o.origin.name) + " · " + esc(coords(o.origin))) +
         detail("Destination", esc(o.dest.name) + " · " + esc(coords(o.dest))) +
         detail("Courier", esc(o.courier)) +
-        detail("Vehicle", esc(o.vehicle)) +
+        detail("Vehicle", esc(o.vehicle || "—")) +
         detail("Products", t.items + (t.items === 1 ? " item" : " items") + " · " + kg(t.kg)) +
         detail("Estimated arrival", esc(o.eta || "—"));
-      setRequestBox(o.requestedAt ? "pending" : "shared", o);
+      setRequestBox("shared", o);
       openDialog(trackDialog);
       drawTrackMap(o);
+      checkRequest(o);
     });
 
     $("[data-request-btn]", trackDialog).addEventListener("click", function () {
       var o = trackedOrder;
       if (!o) { return; }
-      o.requestedAt = nowTime();
-      setRequestBox("pending", o);
-
-      clearTimeout(replyTimer);
-      replyTimer = setTimeout(function () {
-        o.lastLocation = {
-          lat: o.lastLocation.lat + (o.dest.lat - o.lastLocation.lat) * 0.4,
-          lng: o.lastLocation.lng + (o.dest.lng - o.lastLocation.lng) * 0.4,
-          place: "Rua de Gonçalo Cristóvão, Porto",
-          at: nowTime()
-        };
-        o.updated = "Today, " + o.lastLocation.at;
-        delete o.requestedAt;
-        renderActive();
-        if (trackedOrder === o && trackDialog.open) {
-          setRequestBox("shared", o);
-          drawTrackMap(o);
-        }
-      }, 6000);
+      setRequestBox("sending", o);
+      API.post("api/location-requests.php", { order_id: o.id }).then(function (res) {
+        showRequest(o, res.data);
+      }).catch(function (err) {
+        setRequestBox("shared", o);
+        $("small", $("[data-request]", trackDialog)).textContent = err.message;
+      });
     });
-  } 
-  
-  var profileForm = $("#profile-form");
-  if (profileForm) {
-    profileForm.addEventListener("relay:valid", function () {
-      var name = $("#name").value.trim();
-      var user = $("#username").value.trim();
-      $all("[data-client-name]").forEach(function (el) { el.textContent = name; });
-      $all("[data-client-user]").forEach(function (el) { el.textContent = "@" + user; });
-      // clear the password fields after a successful save
-      ["#pw-current", "#pw-new", "#pw-confirm"].forEach(function (id) { $(id).value = ""; });
+
+    trackDialog.addEventListener("close", function () {
+      stopPolling();
+      trackedOrder = null;
     });
   }
+
+  /* The signed-in client (api/profile.php): name, @username, "member since"
+     and photo wherever the page shows them, and the edit-profile form. */
+  function date(value) {                     // "2026-03-05T09:00:00" → "05/03/2026"
+    if (!value) { return "—"; }
+    var p = String(value).split(/[-T :]/);
+    return p[2] + "/" + p[1] + "/" + p[0];
+  }
+
+  function fillMe(p) {
+    $all("[data-me-name]").forEach(function (el) { el.textContent = p.name; });
+    $all("[data-me-username]").forEach(function (el) { el.textContent = "@" + p.username; });
+    $all("[data-me-since]").forEach(function (el) { el.textContent = date(p.member_since); });
+    $all("[data-me-avatar]").forEach(function (el) {
+      if (p.photo_url) {
+        el.style.backgroundImage = 'url("' + p.photo_url.replace(/"/g, "%22") + '")';
+        el.style.backgroundSize = "cover";
+        el.style.backgroundPosition = "center";
+      }
+    });
+  }
+
+  var profileForm = $("#profile-form");
+  var PROFILE_FIELDS = ["name", "username", "email", "phone", "nif"];
+  var PASSWORDS = ["current_password", "new_password", "confirm_password"];
+
+  API.get("api/profile.php").then(function (res) {
+    fillMe(res.data);
+    if (profileForm) {
+      PROFILE_FIELDS.forEach(function (f) { profileForm.elements[f].value = res.data[f] || ""; });
+    }
+  }).catch(function () { /* the page still works without the name */ });
+
+  if (profileForm) {
+    profileForm.removeAttribute("action");   // saved by the API, the page stays
+
+    // the password: the current one + the new one twice (same rule as the server)
+    V.addRule(profileForm, function () {
+      var cur = $("#pw-current"), nw = $("#pw-new"), conf = $("#pw-confirm");
+      if (!cur.value && !nw.value && !conf.value) { return []; }   // keeps the current password
+      var problems = [];
+      if (!cur.value) { problems.push({ el: cur, message: "Enter your current password to change it" }); }
+      if (!nw.value) { problems.push({ el: nw, message: "Enter the new password" }); }
+      else if (nw.value.length >= 8 && !/\d/.test(nw.value)) { problems.push({ el: nw, message: "The new password needs at least one number" }); }
+      if (!conf.value) { problems.push({ el: conf, message: "Confirm the new password" }); }
+      return problems;
+    });
+
+    profileForm.addEventListener("relay:valid", function (e) {
+      e.detail.message = null;
+      var body = {};
+      PROFILE_FIELDS.concat(PASSWORDS).forEach(function (f) { body[f] = profileForm.elements[f].value; });
+      var save = $('[type="submit"]', profileForm);
+      save.disabled = true;
+      API.put("api/profile.php", body).then(function (res) {
+        PASSWORDS.forEach(function (f) { profileForm.elements[f].value = ""; });
+        fillMe(res.data);
+        V.showAlert(profileForm, "success", "<strong>✓</strong> Profile saved" + (body.new_password ? " and password changed." : "."));
+      }).catch(function (err) {
+        serverErrors(profileForm, err);
+      }).then(function () { save.disabled = false; });
+    });
+
+    var photo = $("[data-photo-input]");
+    if (photo) {
+      photo.addEventListener("change", function () {
+        if (!photo.files.length) { return; }
+        var data = new FormData();
+        data.append("photo", photo.files[0]);
+        API.post("api/profile.php", data).then(function (res) {
+          fillMe(res.data);
+          V.showAlert(profileForm, "success", "<strong>✓</strong> Photo updated.");
+        }).catch(function (err) {
+          V.showAlert(profileForm, "error", "<strong>" + esc(err.fields && err.fields.photo ? err.fields.photo : err.message) + "</strong>");
+        }).then(function () { photo.value = ""; });
+      });
+    }
+  }
+
+  // alerts pill of the top bar: the client's unread order alerts
+  $all("[data-alerts-pill]").forEach(function (pill) {
+    API.get("api/alerts.php?count=1&kind=orders").then(function (res) {
+      var n = res.data.unread;
+      pill.textContent = n + (n === 1 ? " alert" : " alerts");
+    }).catch(function () { pill.hidden = true; });
+  });
 
   // js/payment.js updates o.paid from the database (api/payments.php)
   document.addEventListener("relay:orders-changed", function () {
     renderActive();
     renderHistory();
     renderKpis();
+    renderProducts();
   });
 
-  renderActive();
-  renderHistory();
-  renderKpis();
-  renderProducts();
-  fillSavedProducts();
-
-  // products and orders from the database; js/data.js only stays when the page is opened as a file
-  if (/^https?:$/.test(window.location.protocol)) {
-    var load = function (url) {
-      return fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json" } })
-        .then(function (res) { return res.ok ? res.json() : null; })
-        .then(function (json) { return json && Array.isArray(json.data) ? json.data : null; })
-        .catch(function () { return null; });
-    };
-    var replace = function (list, rows) { list.splice.apply(list, [0, list.length].concat(rows)); };
-
-    Promise.all([load("api/products.php"), load("api/orders.php")]).then(function (data) {
-      if (data[0]) {
-        replace(D.clientProducts, data[0]);
-        renderProducts();
-        fillSavedProducts();
-        document.dispatchEvent(new CustomEvent("relay:products-loaded"));
-      }
-      if (data[1]) { replace(D.clientOrders, data[1]); }
-      if (data[0] || data[1]) { document.dispatchEvent(new CustomEvent("relay:orders-changed")); }
+  function loadOrders() {
+    return API.get("api/orders.php").then(function (res) {
+      D.clientOrders.splice.apply(D.clientOrders, [0, D.clientOrders.length].concat(res.data));
+      document.dispatchEvent(new CustomEvent("relay:orders-changed"));
     });
   }
+
+  // first load: products, then the orders (the order cards need the products)
+  API.get("api/products.php").then(function (res) {
+    D.clientProducts.splice.apply(D.clientProducts, [0, D.clientProducts.length].concat(res.data));
+    productsChanged();
+    document.dispatchEvent(new CustomEvent("relay:products-loaded"));
+    return loadOrders();
+  }).catch(function (err) {
+    $all('[data-render="client-active-orders"], [data-render="client-products"]').forEach(function (box) {
+      box.innerHTML = '<p class="text-muted">' + esc(err.message) + "</p>";
+    });
+  });
 })();
-
-
-

@@ -13,6 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="js/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/client.css">
   <link rel="stylesheet" href="css/dispatch.css">
 </head>
 <body>
@@ -35,18 +36,18 @@
       <header class="topbar">
         <h1>My profile</h1>
         <div class="user-box">
-          <span class="alerts-pill" title="Order updates today">2 alerts</span>
-          <span class="avatar"></span>
-          <span class="who"><strong>Ana Ferreira</strong><small>Client</small></span>
+          <span class="alerts-pill" title="New order updates" data-alerts-pill>…</span>
+          <span class="avatar" data-me-avatar></span>
+          <span class="who"><strong data-me-name>…</strong><small>Client</small></span>
         </div>
       </header>
 
       <main class="content">
         <section class="card profile-head">
-          <span class="avatar lg"></span>
+          <span class="avatar lg" data-me-avatar></span>
           <div>
-            <h2>Ana Ferreira <span class="badge badge-blue">Client</span></h2>
-            <p>@ana.ferreira &nbsp;•&nbsp; Member since 05/03/2026</p>
+            <h2><span data-me-name>…</span> <span class="badge badge-blue">Client</span></h2>
+            <p><span data-me-username></span> &nbsp;•&nbsp; Member since <span data-me-since>…</span></p>
           </div>
           <div class="actions">
             <a href="client-edit-profile.html" class="btn btn-outline">Edit profile</a>
@@ -136,11 +137,9 @@
   </dialog>
 
   <script src="js/leaflet/leaflet.js"></script>
-  <script src="js/data.js"></script>
   <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/client.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/client.js"></script>
   <script src="js/dispatch.js"></script>
 </body>
 </html>

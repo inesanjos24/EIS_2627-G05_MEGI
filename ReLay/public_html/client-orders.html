@@ -13,6 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="js/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/client.css">
   <link rel="stylesheet" href="css/dispatch.css">
   <link rel="stylesheet" href="css/payment.css">
 </head>
@@ -36,9 +37,9 @@
       <header class="topbar">
         <h1>My orders</h1>
         <div class="user-box">
-          <span class="alerts-pill" title="Order updates today">2 alerts</span>
-          <span class="avatar"></span>
-          <span class="who"><strong data-client-name>Ana Ferreira</strong><small>Client</small></span>
+          <span class="alerts-pill" title="New order updates" data-alerts-pill>…</span>
+          <span class="avatar" data-me-avatar></span>
+          <span class="who"><strong data-me-name>…</strong><small>Client</small></span>
         </div>
       </header>
 
@@ -247,12 +248,10 @@
 
   <script src="js/leaflet/leaflet.js"></script>
   <script src="js/map.js"></script>
-  <script src="js/data.js"></script>
   <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/client.js"></script>
   <script src="js/payment.js"></script>
-  <script src="js/api.js"></script>
   <script src="js/dispatch.js"></script>
 </body>
 </html>
