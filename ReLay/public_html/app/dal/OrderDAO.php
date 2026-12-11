@@ -32,56 +32,104 @@ class OrderDAO
         return $found;
     }
 
+    private const ORDER_COLUMNS =
+        "o.id, o.client_id, o.status, o.paid_at, o.origin_name, o.origin_lat, o.origin_lng,
+         o.dest_name, o.dest_lat, o.dest_lng, o.declared_weight_kg, o.actual_weight_kg,
+         o.rto_amount_due, o.created_at, o.updated_at, o.started_at, o.closed_at, o.estimated_delivery_at,
+         c.name AS courier_name, vt.name AS vehicle_type, v.license_plate, pod.pod_type
+    FROM orders o
+    LEFT JOIN users c ON c.id = o.courier_id
+    LEFT JOIN vehicles v ON v.id = o.vehicle_id
+    LEFT JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
+    LEFT JOIN proofs_of_delivery pod ON pod.order_id = o.id";
+
     /** Orders of a client, newest first, with courier, vehicle and e-POD type. */
     public function findByClient(int $clientId): array
     {
-        $stmt = $this->db->prepare(
-            "SELECT o.id, o.status, o.paid_at, o.origin_name, o.origin_lat, o.origin_lng,
-                    o.dest_name, o.dest_lat, o.dest_lng, o.declared_weight_kg, o.actual_weight_kg,
-                    o.rto_amount_due, o.created_at, o.updated_at, o.closed_at, o.estimated_delivery_at,
-                    c.name AS courier_name, vt.name AS vehicle_type, v.license_plate, pod.pod_type
-               FROM orders o
-               LEFT JOIN users c ON c.id = o.courier_id
-               LEFT JOIN vehicles v ON v.id = o.vehicle_id
-               LEFT JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
-               LEFT JOIN proofs_of_delivery pod ON pod.order_id = o.id
-              WHERE o.client_id = :client
-              ORDER BY o.created_at DESC, o.id DESC"
-        );
-        $stmt->execute([':client' => $clientId]);
+        $stmt = $this->db->prepare("SELECT " . self::ORDER_COLUMNS .
+            " WHERE o.client_id = :id ORDER BY o.created_at DESC, o.id DESC");
+        $stmt->execute([':id' => $clientId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** @return array order id => [['ref' => 'P-002', 'qty' => 1], …] */
+    /** One order for the public Track order page, or null. */
+    public function findForTracking(int $orderId): ?array
+    {
+        $stmt = $this->db->prepare("SELECT " . self::ORDER_COLUMNS . " WHERE o.id = :id");
+        $stmt->execute([':id' => $orderId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /** @return array order id => [['ref' => 'P-002', 'qty' => 1, 'description', 'category', 'weight_kg', 'volume_m3'], …] */
     public function findItemsByClient(int $clientId): array
     {
+        return $this->items('o.client_id = :id', $clientId);
+    }
+
+    public function findItemsOfOrder(int $orderId): array
+    {
+        return $this->items('o.id = :id', $orderId)[$orderId] ?? [];
+    }
+
+    /** Failed delivery attempts, by order. */
+    public function findAttemptsByClient(int $clientId): array
+    {
+        return $this->attempts('o.client_id = :id', $clientId);
+    }
+
+    public function findAttemptsOfOrder(int $orderId): ?array
+    {
+        return $this->attempts('o.id = :id', $orderId)[$orderId] ?? null;
+    }
+
+    /** Last location the courier shared (answered location requests), by order. */
+    public function findLastLocationsByClient(int $clientId): array
+    {
+        return $this->lastLocations('o.client_id = :id', $clientId);
+    }
+
+    public function findLastLocationOfOrder(int $orderId): ?array
+    {
+        return $this->lastLocations('o.id = :id', $orderId)[$orderId] ?? null;
+    }
+
+    private function items(string $where, int $id): array
+    {
         $stmt = $this->db->prepare(
-            "SELECT op.order_id, p.ref, op.quantity
+            "SELECT op.order_id, p.ref, op.quantity, p.description, pc.name AS category, p.weight_kg, p.volume_m3
                FROM order_products op
                JOIN products p ON p.id = op.product_id
+               JOIN product_categories pc ON pc.id = p.category_id
                JOIN orders o ON o.id = op.order_id
-              WHERE o.client_id = :client
+              WHERE $where
               ORDER BY op.order_id, p.ref"
         );
-        $stmt->execute([':client' => $clientId]);
+        $stmt->execute([':id' => $id]);
         $items = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $items[(int) $row['order_id']][] = ['ref' => $row['ref'], 'qty' => (int) $row['quantity']];
+            $items[(int) $row['order_id']][] = [
+                'ref'         => $row['ref'],
+                'qty'         => (int) $row['quantity'],
+                'description' => $row['description'],
+                'category'    => $row['category'],
+                'weight_kg'   => (float) $row['weight_kg'],
+                'volume_m3'   => (float) $row['volume_m3'],
+            ];
         }
         return $items;
     }
 
-    /** Failed delivery attempts of the client's orders, by order. */
-    public function findAttemptsByClient(int $clientId): array
+    private function attempts(string $where, int $id): array
     {
         $stmt = $this->db->prepare(
             "SELECT a.order_id, a.attempt_number, a.reason, a.attempted_at
                FROM delivery_attempts a
                JOIN orders o ON o.id = a.order_id
-              WHERE o.client_id = :client
+              WHERE $where
               ORDER BY a.order_id, a.attempt_number"
         );
-        $stmt->execute([':client' => $clientId]);
+        $stmt->execute([':id' => $id]);
         $attempts = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $attempts[(int) $row['order_id']][] = $row;
@@ -89,17 +137,16 @@ class OrderDAO
         return $attempts;
     }
 
-    /** Last location each courier shared with the client (answered requests). */
-    public function findLastLocationsByClient(int $clientId): array
+    private function lastLocations(string $where, int $id): array
     {
         $stmt = $this->db->prepare(
             "SELECT lr.order_id, lr.courier_lat, lr.courier_lng, lr.place, lr.answered_at
                FROM location_requests lr
                JOIN orders o ON o.id = lr.order_id
-              WHERE o.client_id = :client AND lr.answered_at IS NOT NULL
+              WHERE $where AND lr.answered_at IS NOT NULL
               ORDER BY lr.answered_at"
         );
-        $stmt->execute([':client' => $clientId]);
+        $stmt->execute([':id' => $id]);
         $last = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $last[(int) $row['order_id']] = $row;   // the latest one wins

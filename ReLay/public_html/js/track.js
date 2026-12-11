@@ -33,62 +33,99 @@
   var chip = $("[data-track-chip]");
   var distanceBox = $("[data-track-distance]");
 
+  var fromDatabase = /^https?:$/.test(window.location.protocol);
+
+  function notFound(number) {
+    return "We couldn't find order #" + number + ". Check the number and try again.";
+  }
+
+  // the order comes from api/tracking.php; js/data.js is only used when the page is opened as a file
   function findOrder(number) {
-    return D.clientOrders.filter(function (o) { return o.id === number; })[0] || null;
-  }
-
-  function product(ref) {
-    return D.clientProducts.filter(function (p) { return p.ref === ref; })[0] || null;
-  }
-
-  V.addRule(form, function () {
-    var number = Number(input.value.replace(/\D/g, ""));
-    if (input.value.trim() !== "" && /^#?[0-9]{4,6}$/.test(input.value.trim()) && !findOrder(number)) {
-      return [{ el: input, message: "We couldn't find order #" + number + ". Check the number and try again." }];
+    if (!fromDatabase) {
+      var o = D.clientOrders.filter(function (x) { return x.id === number; })[0];
+      return o ? Promise.resolve(o) : Promise.reject(new Error(notFound(number)));
     }
-    return [];
-  });
+    return fetch("api/tracking.php?order=" + number, { headers: { "Accept": "application/json" } })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (json) {
+          if (!res.ok || !json.data) {
+            throw new Error(json.error || (res.status === 404 ? notFound(number) : "Could not read the order. Try again later."));
+          }
+          return json.data;
+        });
+      });
+  }
+
+  // the items of an order from the database carry their weight; js/data.js only has the ref
+  function itemWeight(it) {
+    if (typeof it.weight_kg === "number") { return it.weight_kg; }
+    var p = D.clientProducts.filter(function (x) { return x.ref === it.ref; })[0];
+    return p ? p.weight_kg : 0;
+  }
+
+  function track(number) {
+    findOrder(number).then(show, function (err) {
+      card.hidden = true;
+      loginBox.hidden = true;
+      empty.hidden = false;
+      V.showError(input, err.message);
+    });
+  }
 
   form.addEventListener("relay:valid", function (e) {
     e.detail.message = null;          // no message: the order is shown instead
     form.removeAttribute("action");   // stay on this page
     var number = Number(input.value.replace(/\D/g, ""));
-    show(findOrder(number));
+    track(number);
     // keep the number in the address, so the page can be shared or reloaded
     if (window.history && history.replaceState) {
       try { history.replaceState(null, "", "track-order.html?order=" + number); } catch (err) { /* file:// */ }
     }
   });
 
+  // pending: placed, not paid or not accepted yet · rto_hold: weight discrepancy, back to the origin
   var STATUS = {
+    pending:     { badge: "is-blue",  label: "Pending",     steps: ["current", "", ""] },
     initiated:   { badge: "is-green", label: "Initiated",   steps: ["done", "", ""] },
     in_progress: { badge: "is-blue",  label: "In Progress", steps: ["done", "current", ""] },
+    rto_hold:    { badge: "is-red",   label: "On hold",     steps: ["done", "current", ""] },
     completed:   { badge: "is-green", label: "Completed",   steps: ["done", "done", "done"] },
+    returned:    { badge: "is-red",   label: "Returned",    steps: ["done", "done", "cancelled"] },
     cancelled:   { badge: "is-red",   label: "Cancelled",   steps: ["done", "current", "cancelled"] }
   };
 
   function totals(o) {
     var t = { items: 0, kg: 0 };
     o.items.forEach(function (it) {
-      var p = product(it.ref);
-      if (p) { t.items += it.qty; t.kg += it.qty * p.weight_kg; }
+      t.items += it.qty;
+      t.kg += it.qty * itemWeight(it);
     });
     return t.items + (t.items === 1 ? " item · " : " items · ") + parseFloat(t.kg.toFixed(2)) + " kg";
   }
 
   function timeline(o) {
     var list = [{ time: o.created_at, title: "Order placed", text: o.origin.name + " · " + totals(o) }];
-    if (o.status === "initiated") {
-      list.push({ time: "", title: "Waiting for a courier", text: "A courier will accept your order soon" });
+    if (o.status === "pending") {
+      list.push({ time: "", title: o.paid === false ? "Waiting for payment" : "Waiting for a courier",
+                  text: o.paid === false ? "The order is sent to the couriers once it is paid" : "A courier will accept your order soon" });
     }
-    if (o.courier) {
-      list.push({ time: o.status === "in_progress" ? o.updated : "", title: "Delivery started", text: o.courier + " · " + o.vehicle });
+    if (o.courier && o.status === "initiated") {
+      list.push({ time: o.updated, title: "Accepted by a courier", text: o.courier + " · " + o.vehicle });
+    }
+    if (o.courier && o.status !== "pending" && o.status !== "initiated") {
+      list.push({ time: o.started || (o.status === "in_progress" ? o.updated : ""), title: "Delivery started", text: o.courier + " · " + o.vehicle });
     }
     if (o.lastLocation) {
       list.push({ time: "Today, " + o.lastLocation.at, title: "Location shared by the courier", text: o.lastLocation.place });
     }
     if (o.status === "completed") {
       list.push({ time: o.closed_at, title: "Delivered", text: o.dest.name + " · proof of delivery: " + (o.epod === "photo" ? "photo" : "signature") });
+    }
+    if (o.status === "rto_hold") {
+      list.push({ time: o.updated, title: "On hold", text: "The weight measured by the courier differs from the declared weight" });
+    }
+    if (o.status === "returned") {
+      list.push({ time: o.closed_at, title: "Returned to the origin", text: o.origin.name });
     }
     if (o.status === "cancelled") {
       list.push({ time: o.closed_at, title: "Cancelled", text: "Recipient not available after " + (o.attempts ? o.attempts.length : 2) + " attempts" });
@@ -97,8 +134,8 @@
   }
 
   function renderCard(o) {
-    var s = STATUS[o.status];
-    var last = o.status === "cancelled" ? "Cancelled" : "Completed";
+    var s = STATUS[o.status] || { badge: "is-blue", label: o.status, steps: ["", "", ""] };
+    var last = o.status === "cancelled" ? "Cancelled" : o.status === "returned" ? "Returned" : "Completed";
     var events = timeline(o);
     card.innerHTML =
       '<div class="track-card-head">' +
@@ -183,7 +220,7 @@
       ).addTo(layers);
     } else {
       L.polyline([origin, dest], {
-        color: o.status === "cancelled" ? "#dc2626" : "#2563eb",
+        color: o.status === "cancelled" || o.status === "returned" ? "#dc2626" : "#2563eb",
         weight: 4,
         dashArray: o.status === "completed" ? null : "2 9"
       }).addTo(layers);
@@ -208,6 +245,7 @@
 
   function show(o) {
     if (!o) { return; }
+    V.clearError(input);
     renderCard(o);
     card.hidden = false;
     empty.hidden = true;
@@ -219,11 +257,7 @@
   var fromUrl = (window.location.search.match(/[?&]order=#?(\d{4,6})/) || [])[1];
   if (fromUrl) {
     input.value = "#" + fromUrl;
-    if (findOrder(Number(fromUrl))) {
-      show(findOrder(Number(fromUrl)));
-    } else {
-      V.showError(input, "We couldn't find order #" + fromUrl + ". Check the number and try again.");
-    }
+    track(Number(fromUrl));
   }
 })();
 

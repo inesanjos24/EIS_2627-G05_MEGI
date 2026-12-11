@@ -42,41 +42,57 @@ class OrderService
         $list = [];
         foreach ($this->dao->findByClient($clientId) as $o) {
             $id = (int) $o['id'];
-            $order = [
-                'id'         => $id,
-                'status'     => $o['status'],
-                'paid'       => $o['paid_at'] !== null,
-                'created_at' => self::when($o['created_at']),
-                'updated'    => self::when($o['updated_at'] ?? $o['created_at']),
-                'closed_at'  => self::when($o['closed_at'] ?? $o['updated_at'] ?? $o['created_at']),
-                'origin'     => ['name' => $o['origin_name'], 'lat' => (float) $o['origin_lat'], 'lng' => (float) $o['origin_lng']],
-                'dest'       => ['name' => $o['dest_name'], 'lat' => (float) $o['dest_lat'], 'lng' => (float) $o['dest_lng']],
-                'items'      => $items[$id] ?? [],
-                'courier'    => $o['courier_name'],
-                'vehicle'    => $o['license_plate'] ? $o['vehicle_type'] . ' · ' . $o['license_plate'] : null,
-            ];
-            if ($o['estimated_delivery_at'] !== null) {
-                $order['eta'] = self::when($o['estimated_delivery_at']);
-            }
-            if ($o['pod_type'] !== null) {
-                $order['epod'] = $o['pod_type'];
-            }
-            if (isset($attempts[$id])) {
-                $order['attempts'] = array_map([self::class, 'attemptText'], $attempts[$id]);
-            }
-            if (isset($locations[$id])) {
-                $l = $locations[$id];
-                $order['lastLocation'] = ['lat' => (float) $l['courier_lat'], 'lng' => (float) $l['courier_lng'],
-                                          'place' => $l['place'], 'at' => substr($l['answered_at'], 11, 5)];
-            }
-            if ($o['status'] === 'rto_hold') {
-                $order['declaredKg'] = (float) $o['declared_weight_kg'];
-                $order['measuredKg'] = $o['actual_weight_kg'] === null ? null : (float) $o['actual_weight_kg'];
-                $order['rtoAmount'] = $o['rto_amount_due'] === null ? null : (float) $o['rto_amount_due'];
-            }
-            $list[] = $order;
+            $list[] = self::shape($o, $items[$id] ?? [], $attempts[$id] ?? null, $locations[$id] ?? null);
         }
         return $list;
+    }
+
+    /** One order for the public Track order page (no client data), or null. */
+    public function track(int $orderId): ?array
+    {
+        $o = $this->dao->findForTracking($orderId);
+        if ($o === null) {
+            return null;
+        }
+        return self::shape($o, $this->dao->findItemsOfOrder($orderId),
+                           $this->dao->findAttemptsOfOrder($orderId), $this->dao->findLastLocationOfOrder($orderId));
+    }
+
+    private static function shape(array $o, array $items, ?array $attempts, ?array $location): array
+    {
+        $order = [
+            'id'         => (int) $o['id'],
+            'status'     => $o['status'],
+            'paid'       => $o['paid_at'] !== null,
+            'created_at' => self::when($o['created_at']),
+            'updated'    => self::when($o['updated_at'] ?? $o['created_at']),
+            'started'    => self::when($o['started_at']),
+            'closed_at'  => self::when($o['closed_at'] ?? $o['updated_at'] ?? $o['created_at']),
+            'origin'     => ['name' => $o['origin_name'], 'lat' => (float) $o['origin_lat'], 'lng' => (float) $o['origin_lng']],
+            'dest'       => ['name' => $o['dest_name'], 'lat' => (float) $o['dest_lat'], 'lng' => (float) $o['dest_lng']],
+            'items'      => $items,
+            'courier'    => $o['courier_name'],
+            'vehicle'    => $o['license_plate'] ? $o['vehicle_type'] . ' · ' . $o['license_plate'] : null,
+        ];
+        if ($o['estimated_delivery_at'] !== null) {
+            $order['eta'] = self::when($o['estimated_delivery_at']);
+        }
+        if ($o['pod_type'] !== null) {
+            $order['epod'] = $o['pod_type'];
+        }
+        if ($attempts) {
+            $order['attempts'] = array_map([self::class, 'attemptText'], $attempts);
+        }
+        if ($location) {
+            $order['lastLocation'] = ['lat' => (float) $location['courier_lat'], 'lng' => (float) $location['courier_lng'],
+                                      'place' => $location['place'], 'at' => substr($location['answered_at'], 11, 5)];
+        }
+        if ($o['status'] === 'rto_hold') {
+            $order['declaredKg'] = (float) $o['declared_weight_kg'];
+            $order['measuredKg'] = $o['actual_weight_kg'] === null ? null : (float) $o['actual_weight_kg'];
+            $order['rtoAmount'] = $o['rto_amount_due'] === null ? null : (float) $o['rto_amount_due'];
+        }
+        return $order;
     }
 
     public function create(array $input, array $client): array
