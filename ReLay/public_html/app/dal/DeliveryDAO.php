@@ -130,4 +130,72 @@ class DeliveryDAO
         );
         $stmt->execute([':route' => $routeId]);
     }
+
+    /* Completed orders page (history of the courier) */
+
+    // orders the courier closed: delivered, cancelled after 2 attempts or returned
+    private const CLOSED = "o.courier_id = :courier AND o.status IN ('completed', 'cancelled', 'returned')";
+
+    /** Closed orders of the courier, newest first, with client, vehicle and e-POD. */
+    public function findClosedByCourier(int $courierId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT o.id, o.status, o.created_at, o.closed_at,
+                    o.origin_name, o.origin_lat, o.origin_lng, o.dest_name, o.dest_lat, o.dest_lng,
+                    o.distance_km, COALESCE(o.actual_weight_kg, o.declared_weight_kg) AS weight_kg, o.volume_m3,
+                    c.name AS client_name, vt.name AS vehicle_type, v.license_plate,
+                    pod.pod_type, pod.submitted_at AS pod_at, pod.signature_file, pod.photo_file
+               FROM orders o
+               JOIN users c ON c.id = o.client_id
+               LEFT JOIN vehicles v ON v.id = o.vehicle_id
+               LEFT JOIN vehicle_types vt ON vt.id = v.vehicle_type_id
+               LEFT JOIN proofs_of_delivery pod ON pod.order_id = o.id
+              WHERE ' . self::CLOSED . '
+              ORDER BY o.closed_at DESC, o.id DESC'
+        );
+        $stmt->execute([':courier' => $courierId]);
+        return $stmt->fetchAll();
+    }
+
+    /** Products of those orders: order id => [rows]. */
+    public function findClosedProducts(int $courierId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT op.order_id, op.quantity, p.ref, p.description, cat.name AS category, p.weight_kg, p.volume_m3
+               FROM order_products op
+               JOIN orders o ON o.id = op.order_id
+               JOIN products p ON p.id = op.product_id
+               JOIN product_categories cat ON cat.id = p.category_id
+              WHERE ' . self::CLOSED . '
+              ORDER BY op.order_id, p.ref'
+        );
+        $stmt->execute([':courier' => $courierId]);
+        $products = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $products[(int) $row['order_id']][] = $row;
+        }
+        return $products;
+    }
+
+    /** Failed attempts this courier recorded (all time). */
+    public function countFailedByCourier(int $courierId): int
+    {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM delivery_attempts WHERE courier_id = :courier');
+        $stmt->execute([':courier' => $courierId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** The e-POD of an order, only if this courier submitted it. */
+    public function findProof(int $orderId, int $courierId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT order_id, pod_type, signature_file, photo_file
+               FROM proofs_of_delivery
+              WHERE order_id = :order AND courier_id = :courier'
+        );
+        $stmt->execute([':order' => $orderId, ':courier' => $courierId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+    
 }

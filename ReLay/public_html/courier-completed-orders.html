@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Courier area: completed orders with their details and proof of delivery.">
+  <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
+  <title>Completed orders - Relay</title>
+  <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <a href="index.html" class="logo">
+        <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
+        <span class="logo-text">Re<span>lay</span></span>
+      </a>
+      <nav class="side-nav">
+        <a href="courier-available-orders.html">Available orders</a>
+        <a href="courier-active-order.html">Active order</a>
+        <a href="courier-completed-orders.html" class="active">Completed orders</a>
+        <a href="courier-vehicles.html">My vehicles</a>
+        <a href="courier-profile.html">Profile</a>
+      </nav>
+      <a href="login.html" class="logout">← Log out</a>
+    </aside>
+
+    <div class="main">
+      <!-- Top bar -->
+      <header class="topbar">
+        <h1>Completed orders</h1>
+        <div class="user-box">
+          <span class="avatar"></span>
+          <span class="who"><strong>João Silva</strong><small>Courier</small></span>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 4 KPIs: filled by js/completed-orders.js from api/deliveries.php (GET) -->
+        <section class="grid-4">
+          <article class="card kpi highlight">
+            <small>Completed deliveries</small>
+            <p class="value" data-kpi="completed">–</p>
+            <p class="sub" data-kpi="completed-sub"></p>
+          </article>
+          <article class="card kpi">
+            <small>Success rate</small>
+            <p class="value" data-kpi="rate">–</p>
+            <p class="sub" data-kpi="rate-sub"></p>
+          </article>
+          <article class="card kpi">
+            <small>Distance driven</small>
+            <p class="value" data-kpi="km">–</p>
+            <p class="sub" data-kpi="km-sub"></p>
+          </article>
+          <article class="card kpi">
+            <small>Failed attempts</small>
+            <p class="value" data-kpi="failed">–</p>
+            <p class="sub" data-kpi="failed-sub"></p>
+          </article>
+        </section>
+
+        <!-- Closed orders; "View" opens the Order details pop-up (professor's feedback) -->
+        <section class="card">
+          <h2 class="card-title">Completed orders</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>No.</th><th>Date</th><th>Destination</th><th>Client</th><th>e-POD</th><th>Status</th><th>Details</th></tr>
+              </thead>
+              <tbody id="completed-body">
+                <tr><td colspan="7">Loading your completed orders…</td></tr>
+              </tbody>
+            </table>
+            <noscript>Turn on JavaScript to see your completed orders.</noscript>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Pop-up: all the data of one order (built by js/completed-orders.js) -->
+  <dialog class="modal" id="details-dialog" aria-labelledby="details-title">
+    <div class="modal-head">
+      <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
+      <div>
+        <h2 id="details-title">Order details</h2>
+        <p>Products, route and proof of delivery of a completed order.</p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" data-details-body></div>
+  </dialog>
+
+  <script src="js/api.js"></script>
+  <script src="js/completed-orders.js"></script>
+</body>
+</html>

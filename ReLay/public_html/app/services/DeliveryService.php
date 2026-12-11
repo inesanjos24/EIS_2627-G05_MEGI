@@ -145,6 +145,79 @@ class DeliveryService
                 'max_attempts' => self::MAX_ATTEMPTS, 'route_completed' => $routeDone];
     }
 
+    /** Completed orders page: the 4 KPIs and every closed order with all its data. */
+    public static function history(int $courierId): array
+    {
+        $dao = new DeliveryDAO();
+        $rows = $dao->findClosedByCourier($courierId);
+        $products = $dao->findClosedProducts($courierId);
+
+        $completed = array_values(array_filter($rows, function ($o) { return $o['status'] === 'completed'; }));
+        $cancelled = count($rows) - count($completed);
+        $km = array_sum(array_map(function ($o) { return (float) $o['distance_km']; }, $completed));
+
+        $orders = array_map(function ($o) use ($products) {
+            $id = (int) $o['id'];
+            $items = array_map(function ($p) {
+                return [
+                    'qty'         => (int) $p['quantity'],
+                    'ref'         => $p['ref'],
+                    'description' => $p['description'],
+                    'category'    => $p['category'],
+                    'weight_kg'   => (float) $p['weight_kg'],
+                    'volume_m3'   => (float) $p['volume_m3'],
+                ];
+            }, $products[$id] ?? []);
+            return [
+                'id'          => $id,
+                'status'      => $o['status'],
+                'created_at'  => $o['created_at'],
+                'closed_at'   => $o['closed_at'],
+                'origin'      => ['name' => $o['origin_name'], 'lat' => (float) $o['origin_lat'], 'lng' => (float) $o['origin_lng']],
+                'destination' => ['name' => $o['dest_name'], 'lat' => (float) $o['dest_lat'], 'lng' => (float) $o['dest_lng']],
+                'distance_km' => (float) $o['distance_km'],
+                'weight_kg'   => (float) $o['weight_kg'],
+                'volume_m3'   => (float) $o['volume_m3'],
+                'client'      => $o['client_name'],
+                'vehicle'     => $o['license_plate'] ? $o['vehicle_type'] . ' • ' . $o['license_plate'] : null,
+                'products'    => $items,
+                // the files are sent by api/deliveries.php?order_id=…&file=… (not public links)
+                'epod'        => $o['pod_type'] === null ? null : [
+                    'type'          => $o['pod_type'],
+                    'submitted_at'  => $o['pod_at'],
+                    'has_signature' => $o['signature_file'] !== null,
+                    'has_photo'     => $o['photo_file'] !== null,
+                ],
+            ];
+        }, $rows);
+
+        return [
+            'kpis' => [
+                'completed'      => count($completed),
+                'last_completed' => $completed ? $completed[0]['closed_at'] : null,
+                'cancelled'      => $cancelled,
+                'success_rate'   => $rows ? (int) round(count($completed) / count($rows) * 100) : null,
+                'distance_km'    => round($km, 1),
+                'average_km'     => $completed ? round($km / count($completed), 1) : 0.0,
+                'failed_attempts'=> $dao->countFailedByCourier($courierId),
+            ],
+            'orders' => $orders,
+        ];
+    }
+
+    /**
+     * Sends the e-POD image of an order the courier delivered, and stops.
+     * @param string $file 'signature' or 'photo'
+     */
+    public static function sendProof(int $courierId, int $orderId, string $file): void
+    {
+        $proof = (new DeliveryDAO())->findProof($orderId, $courierId);
+        $path = $proof === null ? null : ($file === 'photo' ? $proof['photo_file'] : $proof['signature_file']);
+        if ($path === null) {
+            throw new DeliveryValidationException('This proof of delivery was not found.', [], 404);
+        }
+        UploadService::send($path, 'epod-' . $orderId . '-' . ($file === 'photo' ? 'photo' : 'signature'));
+    }
     /* helpers */
 
     /** The stop must be in the running route of this courier and still 'in_progress'. */
