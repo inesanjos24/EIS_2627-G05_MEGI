@@ -36,7 +36,8 @@ class OrderDAO
         "o.id, o.client_id, o.status, o.paid_at, o.origin_name, o.origin_lat, o.origin_lng,
          o.dest_name, o.dest_lat, o.dest_lng, o.declared_weight_kg, o.actual_weight_kg,
          o.rto_amount_due, o.created_at, o.updated_at, o.started_at, o.closed_at, o.estimated_delivery_at,
-         c.name AS courier_name, vt.name AS vehicle_type, v.license_plate, pod.pod_type
+         c.name AS courier_name, vt.name AS vehicle_type, v.license_plate, pod.pod_type,
+         pod.signature_file IS NOT NULL AS pod_signature, pod.photo_file IS NOT NULL AS pod_photo
     FROM orders o
     LEFT JOIN users c ON c.id = o.courier_id
     LEFT JOIN vehicles v ON v.id = o.vehicle_id
@@ -56,6 +57,20 @@ class OrderDAO
     public function findForTracking(int $orderId): ?array
     {
         $stmt = $this->db->prepare("SELECT " . self::ORDER_COLUMNS . " WHERE o.id = :id");
+        $stmt->execute([':id' => $orderId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /** The e-POD files of an order and who owns the order, or null. */
+    public function findProofFiles(int $orderId): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT o.client_id, pod.signature_file, pod.photo_file
+               FROM orders o
+               JOIN proofs_of_delivery pod ON pod.order_id = o.id
+              WHERE o.id = :id"
+        );
         $stmt->execute([':id' => $orderId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
@@ -144,7 +159,7 @@ class OrderDAO
                FROM location_requests lr
                JOIN orders o ON o.id = lr.order_id
               WHERE $where AND lr.answered_at IS NOT NULL
-              ORDER BY lr.answered_at"
+              ORDER BY lr.id"
         );
         $stmt->execute([':id' => $id]);
         $last = [];
