@@ -18,7 +18,7 @@ This is **Sprint 2**: the frontend of Sprint 1 now works with a **PHP backend an
 4. Copy `public_html/app/config/config.example.php` to `config.php` (same folder) and fill in the database and the MockGateway keys. `config.php` is not in Git.
 5. In **phpMyAdmin**, import in this order (select the `relay` database before each seed):
    `database/01_schema.sql`, then `seed/01_users.sql`, `seed/02_courier.sql`, `seed/03_client.sql`, `seed/04_admin.sql` and `seed/05_courier_routes.sql`.
-   The seeds can be imported again to go back to the demo data.
+   The seeds can be imported again to go back to the demo data. Or import only `database/relay.sql`, which has the schema and all the seeds in one file.
 6. Open `http://localhost/ReLay/`. To check the setup, open `http://localhost/ReLay/api/health.php`.
 
 The maps (OpenStreetMap), the road routes (OSRM) and the payments (MockGateway) need internet.
@@ -35,8 +35,11 @@ All accounts use the password **Relay2026** (stored only as a bcrypt hash). The 
 ## Who did what
 
 - **Raul** – public pages, login and register, staff pages, WP3 dispatch, alerts and profiles (`api/auth.php`, `api/approvals.php`, `api/dispatch.php`, `api/alerts.php`, `api/profile.php`)
-- **Beatriz** – client pages, track order and WP1 payments (`api/orders.php`, `api/products.php`, `api/payments.php`, `api/tracking.php`)
+
+- **Beatriz** – client pages, track order, WP1 payments and location requests (`api/orders.php`, `api/products.php`, `api/payments.php`, `api/tracking.php`, `api/location-requests.php`)
+
 - **Inês** – courier pages, WP2 route pooling, deliveries and e-POD (`api/vehicles.php`, `api/available-orders.php`, `api/routes.php`, `api/deliveries.php`, `api/delivery-attempts.php`) and the common base (`js/api.js`, `app/core/`)
+
 - **Adriany** – admin pages and WP4 re-weighting (`api/staff-validation.php`, `api/admin-stats.php`, `api/settings.php`, `api/csv.php`, `api/reweigh.php`)
 
 ## Main features
@@ -46,6 +49,7 @@ All accounts use the password **Relay2026** (stored only as a bcrypt hash). The 
 - **WP3** – Automatic dispatch: the nearest available courier gets a proposal with a time limit; his last e-POD is his location.
 - **WP4** – Re-weighting: a heavier parcel puts the order on hold (Return to Origin) until the client pays the difference.
 - Proof of delivery (e-POD) with a canvas signature or a photo, GPS and date; at most 2 failed attempts per order.
+- Location requests: the client asks where the order is, the courier gets a notice and shares his GPS position, and the client's map updates.
 - Vehicles and courier documents validated by staff, with alerts for expired or expiring certificates (3 days).
 - Admin dashboard with KPIs, prices and CSV import/export.
 - Validation in JavaScript and again in PHP (HTTP 422 with the wrong fields).
