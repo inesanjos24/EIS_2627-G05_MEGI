@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../dal/OrderDAO.php';
 require_once __DIR__ . '/PricingService.php';
+require_once __DIR__ . '/UploadService.php';
 
 class OrderValidationException extends InvalidArgumentException
 {
@@ -58,6 +59,24 @@ class OrderService
                            $this->dao->findAttemptsOfOrder($orderId), $this->dao->findLastLocationOfOrder($orderId));
     }
 
+    /**
+     * Sends the e-POD image (signature or photo) of one of the client's orders.
+     * The files are saved by the courier's delivery (DeliveryService, Inês).
+     */
+    public function sendProof(array $client, int $orderId, string $file): void
+    {
+        $proof = $this->dao->findProofFiles($orderId);
+        if ($proof === null || (int) $proof['client_id'] !== (int) $client['id']) {
+            throw new OutOfBoundsException('This proof of delivery was not found.');
+        }
+        $kind = $file === 'photo' ? 'photo' : 'signature';
+        $path = $proof[$kind . '_file'];
+        if ($path === null) {
+            throw new OutOfBoundsException('This proof of delivery has no ' . $kind . '.');
+        }
+        UploadService::send($path, 'epod-' . $orderId . '-' . $kind);   // sends the image and stops
+    }
+
     private static function shape(array $o, array $items, ?array $attempts, ?array $location): array
     {
         $order = [
@@ -79,6 +98,8 @@ class OrderService
         }
         if ($o['pod_type'] !== null) {
             $order['epod'] = $o['pod_type'];
+            // which images exist (the client opens them through api/orders.php?epod=…)
+            $order['epod_files'] = ['signature' => (bool) $o['pod_signature'], 'photo' => (bool) $o['pod_photo']];
         }
         if ($attempts) {
             $order['attempts'] = array_map([self::class, 'attemptText'], $attempts);

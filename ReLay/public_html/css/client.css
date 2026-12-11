@@ -1,0 +1,7 @@
+/* css/client.css — client area (js/client.js); the shared rules stay in style.css */
+
+/* e-POD images in the order details (signature and/or photo) */
+.epod-images { display: flex; gap: 8px; flex-wrap: wrap; }
+.epod-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; background: #fff; }
+.epod-box.expanded .epod-images { width: 100%; }
+.epod-box.expanded .epod-images .epod-thumb { flex: 1; min-width: 200px; }
