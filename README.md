@@ -13,15 +13,14 @@ This is **Sprint 2**: the frontend of Sprint 1 now works with a **PHP backend an
 ## How to run (XAMPP)
 
 1. Install **XAMPP** (Apache + MariaDB, PHP 8) and start **Apache** and **MySQL**.
-2. Clone the repository (NetBeans: Team → Git → Clone, or GitHub Desktop).
-3. Make `http://localhost/ReLay/` open the `ReLay/public_html` folder: in `C:\xampp\apache\conf\extra\httpd-xampp.conf` add an `Alias /ReLay` to that folder (with `AllowOverride All` and `Require all granted`) and restart Apache.
-4. Copy `public_html/app/config/config.example.php` to `config.php` (same folder) and fill in the database and the MockGateway keys. `config.php` is not in Git.
-5. In **phpMyAdmin**, import in this order (select the `relay` database before each seed):
-   `database/01_schema.sql`, then `seed/01_users.sql`, `seed/02_courier.sql`, `seed/03_client.sql`, `seed/04_admin.sql` and `seed/05_courier_routes.sql`.
-   The seeds can be imported again to go back to the demo data. Or import only `database/relay.sql`, which has the schema and all the seeds in one file.
-6. Open `http://localhost/ReLay/`. To check the setup, open `http://localhost/ReLay/api/health.php`.
+2. Unzip the submission and copy the folder `ReLay/public_html` to `C:\xampp\htdocs`, renaming it to `ReLay`, so the site opens at `http://localhost/ReLay/`.
+3. The configuration is already included: `htdocs\ReLay\app\config\config.php` has the database settings of a default XAMPP (`127.0.0.1`, user `root`, no password, database `relay`) and the test keys of our MockGateway sandbox (Mollie template), so payments work without any change. If your MySQL has a password, change it in that file.
+4. In **phpMyAdmin**, import `database/relay.sql` (schema and all the demo data in one file). Import it again at any time to go back to the demo data.
+5. Open `http://localhost/ReLay/`. To check the setup, open `http://localhost/ReLay/api/health.php`: it must show the PHP and MySQL versions and `"status": "ok"`.
 
-The maps (OpenStreetMap), the road routes (OSRM) and the payments (MockGateway) need internet.
+The maps (OpenStreetMap), the road routes (OSRM) and the payments (MockGateway) need internet. The MockGateway keys are sandbox keys (no real money).
+
+**From the GitHub repository** (development): `config.php` is not in Git. Copy `app/config/config.example.php` to `config.php` and fill in the MockGateway base URL, slug and secret key. The demo data can also be imported file by file: `01_schema.sql`, then the seeds `01_users`, `02_courier`, `03_client`, `04_admin` and `05_courier_routes`.
 
 ## Test accounts
 
