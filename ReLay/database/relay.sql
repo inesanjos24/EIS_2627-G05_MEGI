@@ -1081,3 +1081,21 @@ SELECT r.id, 1042, 1
    AND NOT EXISTS (SELECT 1 FROM route_orders ro WHERE ro.order_id = 1042)
  ORDER BY r.id DESC
  LIMIT 1;
+
+
+-- 4. e-POD of the orders delivered before (Completed orders page, client history,
+--    and the courier's last known location for the WP3 dispatch).
+--    The demo images are in public_html/img/demo/.
+INSERT INTO proofs_of_delivery (order_id, courier_id, pod_type, signature_file, photo_file,
+                                latitude, longitude, submitted_at)
+SELECT o.id, o.courier_id, x.pod_type, x.signature_file, x.photo_file,
+       o.dest_lat, o.dest_lng, o.closed_at
+  FROM (
+          SELECT 1019 AS order_id, 'signature' AS pod_type,
+                 'img/demo/signature-demo.png' AS signature_file, NULL AS photo_file
+    UNION ALL SELECT 1038, 'signature', 'img/demo/signature-demo.png', NULL
+    UNION ALL SELECT 1027, 'photo', NULL, 'img/demo/delivery-photo-demo.jpg'
+    UNION ALL SELECT 1035, 'photo', NULL, 'img/demo/delivery-photo-demo.jpg'
+       ) AS x
+  JOIN orders o ON o.id = x.order_id AND o.status = 'completed' AND o.courier_id IS NOT NULL
+ON DUPLICATE KEY UPDATE proofs_of_delivery.order_id = proofs_of_delivery.order_id;
