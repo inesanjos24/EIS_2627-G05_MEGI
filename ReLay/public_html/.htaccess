@@ -1,0 +1,6 @@
+# Pages, scripts and styles are checked with the server every time (304 when unchanged)
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

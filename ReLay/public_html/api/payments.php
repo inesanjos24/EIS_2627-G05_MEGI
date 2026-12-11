@@ -8,8 +8,7 @@
  *   POST {action: "start", order_id, type: "order"|"rto_fee", outcome?}
  *        → {"data": {payment_id, payment_url, already_paid}}  the browser goes to payment_url
  *
- * type defaults to "order". Routing only: the rules are in
- * PaymentService, the SQL in PaymentDAO, the HTTP calls in MockGatewayClient.
+ * type defaults to "order". Routing only: the rules are in PaymentService.
  */
 require_once __DIR__ . '/../app/core/Response.php';
 require_once __DIR__ . '/../app/core/Auth.php';

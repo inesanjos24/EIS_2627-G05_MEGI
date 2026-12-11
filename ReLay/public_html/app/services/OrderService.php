@@ -32,7 +32,7 @@ class OrderService
         $this->dao = $dao ?? new OrderDAO();
     }
 
-    /** The client's orders, in the shape js/client.js draws (the same as js/data.js). */
+    /** The client's orders, in the shape js/client.js draws. */
     public function listForClient(array $client): array
     {
         $clientId = (int) $client['id'];
@@ -59,10 +59,7 @@ class OrderService
                            $this->dao->findAttemptsOfOrder($orderId), $this->dao->findLastLocationOfOrder($orderId));
     }
 
-    /**
-     * Sends the e-POD image (signature or photo) of one of the client's orders.
-     * The files are saved by the courier's delivery (DeliveryService, Inês).
-     */
+    /** Sends the e-POD image (signature or photo) of one of the client's orders. */
     public function sendProof(array $client, int $orderId, string $file): void
     {
         $proof = $this->dao->findProofFiles($orderId);
@@ -98,7 +95,6 @@ class OrderService
         }
         if ($o['pod_type'] !== null) {
             $order['epod'] = $o['pod_type'];
-            // which images exist (the client opens them through api/orders.php?epod=…)
             $order['epod_files'] = ['signature' => (bool) $o['pod_signature'], 'photo' => (bool) $o['pod_photo']];
         }
         if ($attempts) {
@@ -188,7 +184,7 @@ class OrderService
         return ['id' => $id, 'status' => 'pending', 'paid' => false] + $quote;
     }
 
-    /** "Today, 10:50" or "02/10/2026 · 10:20", as in js/data.js */
+    /** "Today, 10:50" or "02/10/2026 · 10:20" */
     private static function when(?string $datetime): ?string
     {
         if ($datetime === null) {
@@ -212,7 +208,9 @@ class OrderService
         $url = self::OSRM_URL . sprintf('%F,%F;%F,%F', $a['lng'], $a['lat'], $b['lng'], $b['lat']) . '?overview=false';
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
-            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8]);
+            // the public OSRM server answers 403 to requests without a User-Agent
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8,
+                                    CURLOPT_USERAGENT => 'Relay-EIS-FEUP']);
             $raw = curl_exec($ch);
             curl_close($ch);
             $data = is_string($raw) ? json_decode($raw, true) : null;

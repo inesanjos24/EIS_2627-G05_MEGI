@@ -70,7 +70,7 @@
         if (unpaid[o.id]) { o.paid = false; } else if (data.paid.indexOf(o.id) !== -1) { o.paid = true; }
       });
       document.dispatchEvent(new CustomEvent("relay:orders-changed"));
-    }).catch(function () { /* not signed in or no database: keep js/data.js */ });
+    }).catch(function () { /* keep what api/orders.php gave */ });
   }
 
   var goBtn = $("[data-pay-go]", confirmBox);

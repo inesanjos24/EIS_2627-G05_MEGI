@@ -10,26 +10,9 @@ class GatewayNotFoundException extends GatewayException
 }
 
 /**
- * MockGatewayClient — the two calls of the MockGateway API (WP1).
- *
- *   init    POST {base_url}/init               {amount, currency} → payment URL + payment id
- *   verify  GET  {base_url}/verify/{paymentId} → status of the payment
- *
- * A gateway made from the Mollie template uses Mollie's own paths instead
- * ('api' => 'mollie' in config.php, or a base_url with /api/base/mollie-…):
- *
- *   init    POST {base_url}/v2/payments        {amount: {value: "5.34", currency}, description, redirectUrl}
- *   verify  GET  {base_url}/v2/payments/{id}   status open | pending | paid | failed | canceled
- *
- * All calls use "Authorization: Bearer <secret_key>" (docs:
- * https://mockgateway.com/docs/gateways/init-and-verify-endpoints).
- * The amount goes in euros (5.34). Set 'amount_in_cents' => true in
- * config.php if the gateway wants a whole number in cents (534).
- *
- * The field names of the answer depend on the template, so the client
- * accepts the default ones (payment_url, payment_id, status) and the
- * Stripe-like ones (url, id, payment_status). The secret key only
- * lives in app/config/config.php and never reaches the browser.
+ * MockGatewayClient — the two MockGateway calls of WP1: init (new payment and
+ * its URL) and verify (how it ended). Default template: {base_url}/init and
+ * /verify/{id}; Mollie template: /v2/payments. The secret key stays in config.php.
  */
 class MockGatewayClient
 {
@@ -41,7 +24,6 @@ class MockGatewayClient
     private string $api;
     private ?string $returnUrl;
 
-    /** @param array $config the 'mockgateway' array of config.php */
     public function __construct(array $config)
     {
         $this->baseUrl = rtrim((string) ($config['base_url'] ?? ''), '/');
@@ -56,14 +38,7 @@ class MockGatewayClient
         }
     }
 
-    /**
-     * Starts a payment.
-     *
-     * @param float  $amount      in euros, e.g. 5.34
-     * @param string $currency    ISO code with 3 letters, e.g. EUR
-     * @param string $description shown on the payment page (Mollie requires it)
-     * @return array{payment_id: string, payment_url: string}
-     */
+    /** Starts a payment ($amount in euros, e.g. 5.34). */
     public function init(float $amount, string $currency, string $description = 'Relay payment'): array
     {
         if ($amount <= 0) {
@@ -94,18 +69,12 @@ class MockGatewayClient
         return ['payment_id' => $id, 'payment_url' => $url];
     }
 
-    /**
-     * Asks MockGateway how the payment ended.
-     *
-     * @return array{status: string, gateway_status: ?string, amount: ?string, currency: ?string}
-     *         status is one of pending | succeeded | failed | cancelled
-     */
+    /** How the payment ended: pending | succeeded | failed | cancelled. */
     public function verify(string $gatewayPaymentId): array
     {
         $path = $this->api === 'mollie' ? '/v2/payments/' : '/verify/';
         $body = $this->request('GET', $path . rawurlencode($gatewayPaymentId));
-        // Stripe Checkout: payment_status "paid" | "unpaid" and status "complete" | "open" | "expired";
-        // the default template only has status. Paid wins; otherwise the first final status.
+        // Stripe-like templates also send payment_status; paid wins, otherwise the first final status
         $raw = [];
         foreach (['payment_status', 'status', 'data.status'] as $key) {
             $value = self::first($body, [$key]);
@@ -138,10 +107,9 @@ class MockGatewayClient
         if (in_array($s, ['cancelled', 'canceled', 'expired', 'voided', 'void', 'abandoned'], true)) {
             return 'cancelled';
         }
-        return 'pending';   // pending, processing, unpaid, open, requires_action, …
+        return 'pending';
     }
 
-    /** One HTTP call with cURL; the answer is JSON. */
     private function request(string $method, string $path, ?array $json = null): array
     {
         if (!function_exists('curl_init')) {
@@ -160,7 +128,7 @@ class MockGatewayClient
             $options[CURLOPT_POSTFIELDS] = json_encode($json);
         }
         if ($this->caBundle) {
-            $options[CURLOPT_CAINFO] = $this->caBundle;   // e.g. C:\xampp\apache\bin\curl-ca-bundle.crt
+            $options[CURLOPT_CAINFO] = $this->caBundle;
         }
         $options[CURLOPT_HTTPHEADER] = $headers;
         curl_setopt_array($ch, $options);

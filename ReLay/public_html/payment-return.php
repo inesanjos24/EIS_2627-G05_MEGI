@@ -1,12 +1,8 @@
 <?php
 /**
- * payment-return.php — MockGateway sends the client back here after paying
- * (return_url in app/config/config.php and in the Settings tab of the gateway).
- *
- * The query string is NOT trusted: it only says which payment to check.
- * PaymentService::confirm() asks MockGateway (verify) on the server and only
- * a verified success fills orders.paid_at. Then the client goes back to
- * client-orders.html, which shows "Payment confirmed" or "Payment not completed".
+ * payment-return.php — MockGateway sends the client back here after paying.
+ * The query string is not trusted: the payment is verified on the server
+ * (PaymentService::confirm) before orders.paid_at is filled.
  */
 require_once __DIR__ . '/app/core/Auth.php';
 require_once __DIR__ . '/app/services/PaymentService.php';
@@ -15,7 +11,7 @@ Auth::start();
 $dao = new PaymentDAO();
 $payment = null;
 
-// 1) the gateway's id in the URL (the name depends on the template)
+// the gateway's id in the URL (its name depends on the template)
 foreach (['payment_id', 'id', 'session_id', 'payment_intent', 'reference'] as $key) {
     $value = isset($_GET[$key]) ? trim((string) $_GET[$key]) : '';
     if ($value !== '' && strlen($value) <= 100) {
@@ -25,7 +21,7 @@ foreach (['payment_id', 'id', 'session_id', 'payment_intent', 'reference'] as $k
         }
     }
 }
-// 2) otherwise, the payment this browser started (PaymentService::start)
+// otherwise, the payment started in this session
 if ($payment === null && !empty($_SESSION[PaymentService::SESSION_KEY])) {
     $payment = $dao->findById((int) $_SESSION[PaymentService::SESSION_KEY]);
 }

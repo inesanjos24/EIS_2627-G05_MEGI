@@ -10,9 +10,6 @@ class OrderDAO
         $this->db = $db ?? Database::getConnection();
     }
 
-    /**
-     * @return array ref => ['id', 'ref', 'description', 'weight_kg', 'volume_m3']
-     */
     public function findClientProducts(int $clientId, array $refs): array
     {
         if (!$refs) {
@@ -76,7 +73,7 @@ class OrderDAO
         return $row ?: null;
     }
 
-    /** @return array order id => [['ref' => 'P-002', 'qty' => 1, 'description', 'category', 'weight_kg', 'volume_m3'], …] */
+    /** The products of each order of the client, with their weight and volume. */
     public function findItemsByClient(int $clientId): array
     {
         return $this->items('o.client_id = :id', $clientId);
@@ -169,11 +166,7 @@ class OrderDAO
         return $last;
     }
 
-    /**
-     * Saves the order and its products in one transaction.
-     * @param array $lines  [['product_id' => 3, 'quantity' => 2], …]
-     * @return int id of the new order
-     */
+    /** Saves the order and its products in one transaction. */
     public function create(array $order, array $lines): int
     {
         $this->db->beginTransaction();
