@@ -3,11 +3,8 @@ require_once __DIR__ . '/../core/Database.php';
 require_once __DIR__ . '/../models/Payment.php';
 
 /**
- * PaymentDAO — WP1 payments — DAL, PDO prepared statements only.
- *
- * Tables of 01_schema.sql: payments (type 'order' | 'rto_fee') and
- * orders.paid_at. Every change checks the current status in its WHERE,
- * so a payment confirmed twice (return page + reload) is saved once.
+ * PaymentDAO — SQL of the payments (WP1). Every change checks the current
+ * status in its WHERE, so a payment confirmed twice is only saved once.
  */
 class PaymentDAO
 {
@@ -18,10 +15,7 @@ class PaymentDAO
         $this->db = $db ?? Database::getConnection();
     }
 
-    /**
-     * The order with what the "Confirm and pay" pop-up shows:
-     * route, cargo, the rates copied into the order and the totals of its products.
-     */
+    /** The order with the route, cargo and rates of the "Confirm and pay" pop-up. */
     public function findOrder(int $orderId): ?array
     {
         $stmt = $this->db->prepare(
@@ -57,7 +51,7 @@ class PaymentDAO
         return $row ? Payment::fromRow($row) : null;
     }
 
-    /** Pending payments of one order and type, newest first. @return Payment[] */
+    /** Pending payments of one order and type, newest first. */
     public function findPending(int $orderId, string $type): array
     {
         $stmt = $this->db->prepare(
@@ -69,7 +63,6 @@ class PaymentDAO
         return array_map([Payment::class, 'fromRow'], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
-    /** New pending payment, still without a gateway id. @return int its id */
     public function create(int $orderId, string $type, float $amount, string $currency = 'EUR'): int
     {
         $stmt = $this->db->prepare(
@@ -80,7 +73,6 @@ class PaymentDAO
         return (int) $this->db->lastInsertId();
     }
 
-    /** Stores what MockGateway answered to init. */
     public function attachGateway(int $paymentId, string $gatewayPaymentId, string $paymentUrl): bool
     {
         $stmt = $this->db->prepare(
@@ -92,11 +84,8 @@ class PaymentDAO
     }
 
     /**
-     * The gateway confirmed the payment. In one transaction:
-     * the payment becomes 'succeeded' and, for an 'order' payment,
-     * orders.paid_at is filled (the status of the order does not change).
-     *
-     * @return bool false when it was no longer pending (already confirmed)
+     * Payment succeeded and, for an order payment, orders.paid_at filled (one
+     * transaction). False when it was no longer pending.
      */
     public function markSucceeded(Payment $payment): bool
     {
@@ -128,7 +117,6 @@ class PaymentDAO
         }
     }
 
-    /** Pending → 'failed' or 'cancelled'. */
     public function close(int $paymentId, string $status): bool
     {
         if (!in_array($status, ['failed', 'cancelled'], true)) {
@@ -141,11 +129,7 @@ class PaymentDAO
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * Orders of a client that are waiting for a payment:
-     * 'pending' without paid_at (type order) and 'rto_hold' with an
-     * rto_fee still to pay (type rto_fee).
-     */
+    /** The client's orders waiting for a payment: unpaid orders and rto_hold orders. */
     public function findUnpaidByClient(int $clientId): array
     {
         $stmt = $this->db->prepare(
@@ -172,7 +156,7 @@ class PaymentDAO
         return $rows;
     }
 
-    /** Ids of the client's orders that are already paid (paid_at filled). @return int[] */
+    /** Ids of the client's orders already paid. */
     public function findPaidOrderIds(int $clientId): array
     {
         $stmt = $this->db->prepare('SELECT id FROM orders WHERE client_id = :c AND paid_at IS NOT NULL');

@@ -1,16 +1,8 @@
 <?php
 /**
- * Payment — one payment of an order (table `payments`, WP1).
- *
- *   type    'order'   the price of the order, paid when it is created
- *           'rto_fee' the extra amount after a re-weighting (WP4)
- *   status  pending → succeeded | failed | cancelled
- *
- * "Paid" is never a status of the order: when an 'order' payment
- * succeeds, orders.paid_at is filled and the order stays 'pending'
- * until a courier accepts it (ck_orders_paid in 01_schema.sql).
- *
- * Plain entity: the SQL is in PaymentDAO, the rules in PaymentService.
+ * Payment — one payment of an order: type 'order' or 'rto_fee' (WP4),
+ * status pending → succeeded | failed | cancelled. A paid order only gets
+ * orders.paid_at and stays 'pending' until a courier accepts it.
  */
 class Payment
 {
@@ -49,13 +41,13 @@ class Payment
         return $this->status === 'pending';
     }
 
-    /** Amount in cents, as MockGateway (Stripe template) wants it: 5.34 → 534 */
+    /** 5.34 → 534 (some templates answer in cents) */
     public function amountInCents(): int
     {
         return (int) round($this->amount * 100);
     }
 
-    /** Shape sent to the browser in {"data": …} (no payment URL: it is only used once). */
+    /** Data sent to the browser (without the payment URL). */
     public function toArray(): array
     {
         return [

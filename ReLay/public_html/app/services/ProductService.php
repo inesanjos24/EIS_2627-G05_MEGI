@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../dal/ProductDAO.php';
 
-/** 422: the fields that are wrong (field name => message), like the product form. */
+/** 422 with the wrong fields (name => message). */
 class ProductValidationException extends InvalidArgumentException
 {
     private array $errors;

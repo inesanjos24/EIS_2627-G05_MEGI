@@ -11,27 +11,13 @@ class PaymentForbiddenException extends RuntimeException
 }
 
 /**
- * PaymentService — WP1, virtual payment with MockGateway.
- *
- *   1. quote()   what the "Confirm and pay" pop-up shows (price of the order,
- *                with the rates copied into it from settings when it was created);
- *   2. start()   creates the payment (pending), calls init and gives the
- *                browser the MockGateway URL;
- *   3. confirm() back from MockGateway, asks verify ON THE SERVER. Only a
- *                verified 'succeeded' fills orders.paid_at; the order stays
- *                'pending' and from then on the dispatch (WP3) can offer it
- *                to couriers. Nothing the browser sends can mark it paid.
- *
- * 'rto_fee' (WP4): the payment is created by ReweightDAO::saveRto();
- * here it gets its URL and, once paid, ReweightService::release()
- * lets the order go on.
- *
- * Exceptions → HTTP: InvalidArgumentException / DomainException 422,
- * OutOfBoundsException 404, PaymentForbiddenException 403, GatewayException 502.
+ * PaymentService — WP1, payments with MockGateway (also the 'rto_fee' of WP4).
+ * Only a payment verified on the server fills orders.paid_at: nothing the
+ * browser sends can mark an order as paid.
  */
 class PaymentService
 {
-    /** Session key with the payment the client is paying now (fallback of payment-return.php). */
+    /** Session key of the payment in progress (read by payment-return.php). */
     public const SESSION_KEY = 'wp1_payment_id';
 
     private PaymentDAO $dao;
@@ -43,10 +29,7 @@ class PaymentService
         $this->gateway = $gateway;
     }
 
-    /**
-     * Price lines of the pop-up. For 'order' they are rebuilt from the
-     * values stored in the order (the same ones used for price_total).
-     */
+    /** Lines of the "Confirm and pay" pop-up, from the values stored in the order. */
     public function quote(int $orderId, string $type, array $user): array
     {
         $type = self::type($type);
@@ -81,12 +64,7 @@ class PaymentService
         ];
     }
 
-    /**
-     * Starts the payment of an order: new 'pending' row + init in MockGateway.
-     *
-     * @param string $outcome only for rto_fee: what happens after paying ('deliver' | 'return')
-     * @return array{payment_id: int, payment_url: ?string, already_paid: bool}
-     */
+    /** Creates the payment and asks MockGateway for its URL. $outcome is only for rto_fee. */
     public function start(int $orderId, string $type, array $user, string $outcome = 'deliver'): array
     {
         $type = self::type($type);
@@ -103,19 +81,19 @@ class PaymentService
         $reuse = null;
         foreach ($this->dao->findPending($orderId, $type) as $old) {
             if ($old->gatewayPaymentId === null) {
-                $reuse = $reuse ?? $old;           // e.g. the rto_fee created by ReweightDAO
+                $reuse = $reuse ?? $old;
                 continue;
             }
             try {
                 $state = $this->confirm($old->id);
             } catch (GatewayException $e) {
-                // MockGateway does not accept that id (e.g. seed_pay_… of the seed): drop that attempt
+                // MockGateway does not know that id (e.g. the seed's): drop that attempt
                 $state = ['status' => 'cancelled'];
             }
             if ($state['status'] === 'succeeded') {
                 return ['payment_id' => $old->id, 'payment_url' => null, 'already_paid' => true];
             }
-            $this->dao->close($old->id, 'cancelled');   // the client gave up on that URL
+            $this->dao->close($old->id, 'cancelled');
         }
 
         $amount = $type === 'order' ? (float) $order['price_total'] : (float) $order['rto_amount_due'];
@@ -138,13 +116,7 @@ class PaymentService
         return ['payment_id' => $paymentId, 'payment_url' => $answer['payment_url'], 'already_paid' => false];
     }
 
-    /**
-     * Asks MockGateway (verify) how a pending payment ended and saves it.
-     * Safe to call many times: a payment that is no longer pending is
-     * only read. $user null = internal call (payment-return.php).
-     *
-     * @return array Payment::toArray() + order_status, order_paid_at
-     */
+    /** Asks MockGateway how a pending payment ended and saves it (safe to call twice). */
     public function confirm(int $paymentId, ?array $user = null): array
     {
         $payment = $this->payment($paymentId, $user);
@@ -158,7 +130,7 @@ class PaymentService
                     $status = 'failed';
                 }
             } catch (GatewayNotFoundException $e) {
-                $status = 'cancelled';             // e.g. the ids of the seed (seed_pay_…)
+                $status = 'cancelled';
             }
 
             if ($status === 'succeeded') {
@@ -173,7 +145,6 @@ class PaymentService
         return $this->state($payment);
     }
 
-    /** The payment as it is in the database, without calling MockGateway. */
     public function find(int $paymentId, array $user): array
     {
         return $this->state($this->payment($paymentId, $user));
@@ -191,14 +162,7 @@ class PaymentService
         ];
     }
 
-    // helpers
-
-    /**
-     * Lines of the "Pay RTO fee" pop-up (WP4): the extra charged weight
-     * at the order's rate per kg, plus the trip back at its rate per km.
-     * Same maths as ReweightService; the weight line is what is left of
-     * rto_amount_due after the return trip, so both lines add up to it.
-     */
+    /** Lines of the "Pay RTO fee" pop-up: extra weight plus the trip back (as in ReweightService). */
     private function rtoBreakdown(array $order): array
     {
         $km = (float) $order['distance_km'];
@@ -260,7 +224,7 @@ class PaymentService
             throw new OutOfBoundsException('Payment not found.');
         }
         if ($user !== null) {
-            $this->ownOrder($payment->orderId, $user);   // 403 when it is not theirs
+            $this->ownOrder($payment->orderId, $user);
         }
         return $payment;
     }
@@ -295,7 +259,7 @@ class PaymentService
     private static function sameAmount(?string $gatewayAmount, Payment $payment): bool
     {
         if ($gatewayAmount === null || !is_numeric($gatewayAmount)) {
-            return true;   // the template does not send it
+            return true;
         }
         $value = (float) $gatewayAmount;
         return abs($value - $payment->amountInCents()) < 0.5 || abs($value - $payment->amount) < 0.005;

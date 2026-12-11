@@ -305,7 +305,6 @@
       renderLines();
     }
 
-    // − / + / × on a product line
     lines.addEventListener("click", function (e) {
       var line = e.target.closest(".product-line");
       if (!line) { return; }
@@ -321,7 +320,6 @@
       renderLines();
     });
 
-    // "Add to order" from the saved products
     $("#add-to-order").addEventListener("click", function () {
       V.clearError(savedSelect);
       V.clearError(qtyInput);
@@ -364,9 +362,8 @@
       }
     }
 
-    // "Continue to payment": the order is saved Pending (not paid) and the
-    // "Confirm and pay" pop-up opens (js/payment.js)
-    // one save at a time: a second click while saving would create the same order twice
+    // "Continue to payment": saves the order (Pending) and opens "Confirm and pay" (js/payment.js).
+    // One save at a time, so a second click can't create the same order twice.
     var savingOrder = false;
     var orderSubmit = $('[type="submit"]', orderForm);
 
@@ -456,7 +453,7 @@
   }
 
   if (productForm) {
-    productForm.removeAttribute("action");   // saved by the API, the page stays
+    productForm.removeAttribute("action");
 
     // the same description can't be registered twice (the server checks it too)
     V.addRule(productForm, function () {
@@ -527,7 +524,6 @@
     editDialog.addEventListener("close", stopEditing);
   }
 
-  // Edit / Delete buttons in the table
   if (productTable) {
     productTable.addEventListener("click", function (e) {
       var edit = e.target.closest("[data-edit]");
@@ -831,7 +827,7 @@
   }).catch(function () { /* the page still works without the name */ });
 
   if (profileForm) {
-    profileForm.removeAttribute("action");   // saved by the API, the page stays
+    profileForm.removeAttribute("action");
 
     // the password: the current one + the new one twice (same rule as the server)
     V.addRule(profileForm, function () {

@@ -68,7 +68,7 @@ class ProductDAO
         return $id === false ? null : (int) $id;
     }
 
-    /** Saves a new product with the next free ref of the client (P-001, P-002…) and returns the ref. */
+    /** Saves a new product with the client's next ref (P-001, P-002…). */
     public function insert(int $clientId, int $categoryId, string $description, float $weightKg, float $volumeM3): string
     {
         $this->db->beginTransaction();
