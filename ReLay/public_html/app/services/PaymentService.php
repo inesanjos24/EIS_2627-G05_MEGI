@@ -191,7 +191,7 @@ class PaymentService
         ];
     }
 
-    /* ---------- helpers ---------- */
+    // helpers
 
     /**
      * Lines of the "Pay RTO fee" pop-up (WP4): the extra charged weight
