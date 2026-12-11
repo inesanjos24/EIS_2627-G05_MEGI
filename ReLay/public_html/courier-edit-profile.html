@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Courier area: edit personal information, documents and password.">
+  <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
+  <title>Edit profile - Relay</title>
+  <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <a href="index.html" class="logo">
+        <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
+        <span class="logo-text">Re<span>lay</span></span>
+      </a>
+      <nav class="side-nav">
+        <a href="courier-available-orders.html">Available orders</a>
+        <a href="courier-active-order.html">Active order</a>
+        <a href="courier-completed-orders.html">Completed orders</a>
+        <a href="courier-vehicles.html">My vehicles</a>
+        <a href="courier-profile.html" class="active">Profile</a>
+      </nav>
+      <a href="login.html" class="logout">← Log out</a>
+    </aside>
+
+    <div class="main">
+      <!-- Top bar -->
+      <header class="topbar">
+        <h1>My profile</h1>
+        <div class="user-box">
+          <span class="avatar" data-me-avatar></span>
+          <span class="who"><strong data-me-name>…</strong><small>Courier</small></span>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="card profile-head">
+          <span class="avatar lg" data-me-avatar></span>
+          <div>
+            <h2><span data-me-name>…</span> <span class="badge badge-blue">Courier</span></h2>
+            <p><span data-me-username></span> &nbsp;•&nbsp; Member since <span data-me-since>…</span></p>
+          </div>
+          <div class="actions">
+            <!-- api/profile.php (POST photo): JPG, PNG or WebP up to 2 MB -->
+            <label class="btn btn-outline">Change photo <input type="file" accept="image/jpeg,image/png,image/webp" data-photo-input hidden></label>
+          </div>
+        </section>
+
+        <!-- Personal information + password: api/profile.php (PUT) -->
+        <form id="profile-form" method="post" class="flush content" data-keep-values>
+          <section class="card">
+            <h2 class="card-title">Personal information</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="name">Full name *</label>
+                <input class="input" id="name" name="name" autocomplete="name" required>
+              </div>
+              <div class="field">
+                <label for="username">Username *</label>
+                <input class="input" id="username" name="username" pattern="[A-Za-z0-9._]{3,20}" data-error="Use 3–20 characters: letters, numbers, dots or underscores" required>
+              </div>
+              <div class="field">
+                <label for="email">Email *</label>
+                <input class="input" type="email" id="email" name="email" autocomplete="email" required>
+              </div>
+              <div class="field">
+                <label for="phone">Phone *</label>
+                <input class="input" type="tel" id="phone" name="phone" placeholder="+351 9XX XXX XXX" data-phone autocomplete="tel" required>
+              </div>
+              <div class="field">
+                <label for="nif">NIF *</label>
+                <input class="input" type="text" id="nif" name="nif" data-digits="9" required>
+              </div>
+              <div class="field">
+                <label for="role">Role</label>
+                <div class="input-wrap">
+                  <input class="input" id="role" value="Courier" readonly>
+                  <span class="suffix">Read-only</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title">Change password</h2>
+            <div class="form-grid cols-3">
+              <div class="field">
+                <label for="pw-current">Current password *</label>
+                <input class="input" type="password" id="pw-current" name="current_password" autocomplete="current-password">
+              </div>
+              <div class="field">
+                <label for="pw-new">New password *</label>
+                <input class="input" type="password" id="pw-new" name="new_password" minlength="8" autocomplete="new-password">
+              </div>
+              <div class="field">
+                <label for="pw-confirm">Confirm new password *</label>
+                <input class="input" type="password" id="pw-confirm" name="confirm_password" data-match="pw-new" autocomplete="new-password">
+              </div>
+            </div>
+            <p class="text-sm mt-12 text-muted">Minimum 8 characters, with at least one number. Leave blank to keep the current password.</p>
+          </section>
+
+          <div class="m-0 form-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a href="courier-profile.html" class="btn btn-ghost">Cancel</a>
+          </div>
+        </form>
+
+        <!-- Documents: each one is sent to api/profile.php (POST multipart) and stays pending until Staff approves it -->
+        <section class="card" id="documents">
+          <h2 class="card-title">Documents</h2>
+          <p class="card-sub">A new document goes to Staff for validation. The approved one stays in force until then.</p>
+          <div class="grid-2">
+            <form id="doc-identity" method="post" enctype="multipart/form-data" data-keep-values>
+              <h3 class="text-14 mb-10 label">Identity document (Citizen card or Passport)</h3>
+              <p class="text-13 mb-10" data-doc-state="identity"></p>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="id-type">Document type *</label>
+                  <select class="select" id="id-type" name="doc_type" required>
+                    <option value="citizen_card">Citizen card</option>
+                    <option value="passport">Passport</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="id-number">Document number *</label>
+                  <input class="input" id="id-number" name="doc_number" placeholder="e.g. 12345678 9 ZZ1" required>
+                </div>
+                <div class="field">
+                  <label for="id-expiry">Expiry date *</label>
+                  <input class="input" type="date" id="id-expiry" name="expiry_date" data-future required>
+                </div>
+              </div>
+              <label class="mt-10 dropzone">
+                <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
+                <span class="dz-text" data-file-name>Click to upload (PDF, JPG or PNG, max 5 MB)</span>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-orange">Send to Staff</button>
+              </div>
+            </form>
+
+            <form id="doc-licence" method="post" enctype="multipart/form-data" data-keep-values>
+              <h3 class="text-14 mb-10 label">Driving licence</h3>
+              <p class="text-13 mb-10" data-doc-state="licence"></p>
+              <input type="hidden" name="doc_type" value="driving_licence">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="lic-number">Licence number *</label>
+                  <input class="input" id="lic-number" name="doc_number" placeholder="e.g. P-1234567 8" required>
+                </div>
+                <div class="field">
+                  <label for="lic-expiry">Expiry date *</label>
+                  <input class="input" type="date" id="lic-expiry" name="expiry_date" data-future required>
+                </div>
+              </div>
+              <label class="mt-10 dropzone">
+                <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
+                <span class="dz-text" data-file-name>Click to upload (PDF, JPG or PNG, max 5 MB)</span>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-orange">Send to Staff</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/validation.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/courier-profile.js"></script>
+</body>
+</html>
