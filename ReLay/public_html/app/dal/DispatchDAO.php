@@ -154,6 +154,8 @@ class DispatchDAO
                                  WHERE d.order_id = :order_id AND d.courier_id = u.id)
                 AND NOT EXISTS (SELECT 1 FROM dispatch_proposals d
                                  WHERE d.courier_id = u.id AND d.status = 'pending' AND d.expires_at > NOW())
+                AND NOT EXISTS (SELECT 1 FROM routes r
+                                 WHERE r.courier_id = u.id AND r.status IN ('planned', 'in_progress'))
               ORDER BY u.id, v.is_active DESC, v.max_weight_kg, v.id"
         );
         $stmt->execute([':kg' => $weightKg, ':m3' => $volumeM3, ':order_id' => $orderId]);
