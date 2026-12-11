@@ -240,6 +240,7 @@ class RouteService
             'volume_m3'   => (float) $o['volume_m3'],
             'price_total' => (float) $o['price_total'],
             'paid_at'     => $o['paid_at'],
+            'items'       => (int) $o['items'],             // number of products (sum of the quantities)
         ];
     }
 

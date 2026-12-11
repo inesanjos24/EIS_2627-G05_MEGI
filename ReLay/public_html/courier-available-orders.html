@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Courier area: paid orders waiting for a courier. Accept one or consolidate several into one route.">
+  <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
+  <title>Available orders - Relay</title>
+  <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <a href="index.html" class="logo">
+        <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
+        <span class="logo-text">Re<span>lay</span></span>
+      </a>
+      <nav class="side-nav">
+        <a href="courier-available-orders.html" class="active">Available orders</a>
+        <a href="courier-active-order.html">Active order</a>
+        <a href="courier-active-order.html#completed">Completed orders</a>
+        <a href="courier-vehicles.html">My vehicles</a>
+        <a href="courier-profile.html">Profile</a>
+      </nav>
+      <a href="login.html" class="logout">← Log out</a>
+    </aside>
+
+    <div class="main">
+      <!-- Top bar -->
+      <header class="topbar">
+        <h1>Available orders</h1>
+        <div class="user-box">
+          <span class="alerts-pill" data-vehicle-alerts>alerts</span>
+          <span class="avatar"></span>
+          <span class="who"><strong>João Silva</strong><small>Courier</small></span>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Active vehicle: only approved vehicles with valid documents (api/vehicles.php) -->
+        <section class="card">
+          <div class="field" style="max-width: 340px">
+            <label for="active-vehicle">Active vehicle</label>
+            <select class="select" id="active-vehicle">
+              <option value="">Loading…</option>
+            </select>
+            <small class="hint">Only vehicles approved by Staff are listed</small>
+          </div>
+        </section>
+
+        <!-- Available orders: built by js/available-orders.js from api/available-orders.php;
+             the choice is sent to api/routes.php (POST) -->
+        <form class="card" id="available-form" method="post" data-keep-values>
+          <h2 class="card-title">Available orders</h2>
+          <p class="card-sub">Single active task rule: accept 1 order, or select several to consolidate them into one route.</p>
+
+          <!-- shown when the courier already has a route (filled by the script) -->
+          <p class="note note-amber" data-route-note hidden></p>
+
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th></th><th>No.</th><th>Origin → Destination</th><th>Products</th><th>Weight / Volume</th></tr>
+              </thead>
+              <tbody id="available-body">
+                <tr><td colspan="5">Loading the available orders…</td></tr>
+              </tbody>
+            </table>
+            <noscript>Turn on JavaScript to see the available orders.</noscript>
+          </div>
+
+          <!-- load of the selected orders against the limits of the active vehicle -->
+          <div class="capacity" data-load>
+            <div class="meter" aria-hidden="true"><span></span></div>
+            <span data-load-text>Select orders to see the load.</span>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" name="action" value="accept" class="btn btn-primary">Accept order</button>
+            <button type="submit" name="action" value="consolidate" class="btn btn-outline">Consolidate selected into a route</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/validation.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/available-orders.js"></script>
+</body>
+</html>

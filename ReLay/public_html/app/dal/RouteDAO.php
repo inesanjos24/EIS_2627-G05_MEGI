@@ -31,7 +31,8 @@ class RouteDAO
         o.origin_name, o.origin_lat, o.origin_lng,
         o.dest_name, o.dest_lat, o.dest_lng,
         o.distance_km, COALESCE(o.actual_weight_kg, o.declared_weight_kg) AS weight_kg,
-        o.volume_m3, o.price_total, o.paid_at";
+        o.volume_m3, o.price_total, o.paid_at,
+        (SELECT COALESCE(SUM(op.quantity), 0) FROM order_products op WHERE op.order_id = o.id) AS items";
 
     public function __construct(?PDO $db = null)
     {
