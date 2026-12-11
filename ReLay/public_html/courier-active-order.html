@@ -1,279 +1,206 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-       
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="description" content="Courier area: active order, route map, status updates and proof of delivery.">
-        <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
-        <title>Active order - Relay</title>
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
-        <!-- Stylesheet from Leaflet -->
-        <link rel="stylesheet" href="js/leaflet/leaflet.css">
-        <link rel="stylesheet" href="css/style.css">
-        
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Courier area: the route in progress, its map, the stops and the proof of delivery.">
+  <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
+  <title>Active order - Relay</title>
+  <link rel="icon" href="data:,">
 
-        
-    </head>
-    
-    <body>
-        <div class="app">
-            <!-- Sidebar -->
-            <aside class="sidebar">
-                <a href="index.html" class="logo">
-                  <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>  
-                  <span class="logo-text">Re<span>lay</span></span>                  
-                </a>
-                <nav class="side-nav">
-                    <a href="courier-available-orders.html">Available orders</a>
-                    <a href="courier-active-order.html" class="active">Active order</a>
-                    <a href="courier-active-order.html#completed">Completed orders</a>
-                    <a href="courier-vehicles.html">My vehicles</a>
-                    <a href="courier-profile.html">Profile</a>
-                </nav>
-                <a href="login.html" class="logout">← Log out</a>
-            </aside>
-            
-            <div class="main">
-                <!--Top bar-->
-                <header class="topbar">
-                    <h1>Active order</h1>
-                    <div class="user-box">
-                        <span class="alerts-pill" data-alerts-for="João Silva">alerts</span>
-                        <span class="avatar"></span>
-                        <span class="who"><strong>João Silva</strong><small>Courier</small></span>
-                    </div>
-                </header>
-                <main class="content">
-                    <!-- Document alerts for this courier's vehicles  -->
-                    <div class="page-alerts" data-render="courier-alerts" data-courier="João Silva" aria-live="polite"></div>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="js/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
 
-                    <!-- Courier header + active vehicle (statement: "Active vehicle selector")-->
-                    <section class="card profile-head">
-                        <span class="avatar lg"></span>
-                        <div>
-                            <h2>João Silva <span class="badge badge-green">✓ Account validated by Staff</span></h2>
-                            <p>NIF 245 678 901 &nbsp;•&nbsp; +351 912 345 678 &nbsp;•&nbsp; joao.silva@email.pt</p>
-                        </div>
-                        <div class="actions">
-                            <div class="minw-260 field">
-                                <label for="vehicle">Active vehicle</label>
-                                <!-- the options are created by app.js from data.js only vehicles approved by Staff with valid documents can be chosen -->
-                                <select class="bg-white border-blue select" id="vehicle" name="vehicle" data-courier="João Silva">
-                                    <option value="">Loading vehicles…</option>
-                                </select>
-                                <span class="text-xs text-muted hint">Only vehicles approved by Staff with valid documents can be used</span>
-                            </div>
-                        </div>
-                    </section>
-                    <!--Map + order-->
-                    <div class="grid-main-side">
+    <!Sidebar>
+    <aside class="sidebar">
+      <a href="index.html" class="logo">
+        <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
+        <span class="logo-text">Re<span>lay</span></span>
+      </a>
+      <nav class="side-nav">
+        <a href="courier-available-orders.html">Available orders</a>
+        <a href="courier-active-order.html" class="active">Active order</a>
+        <a href="courier-active-order.html#completed">Completed orders</a>
+        <a href="courier-vehicles.html">My vehicles</a>
+        <a href="courier-profile.html">Profile</a>
+      </nav>
+      <a href="login.html" class="logout">← Log out</a>
+    </aside>
 
-                        <!-- Map (statement 2.2: Leaflet.js + OpenStreetMap, marker on FEUP) -->
-                        <section class="card">
-                            <h2 class="card-title">Route on map</h2>
-                            <div class="map leaflet-map"
-                                    data-origin="41.1780,-8.5980" data-dest="41.1496,-8.6110"
-                                    data-origin-label="FEUP" data-dest-label="Av. dos Aliados"
-                                    data-inputs=""
-                                    role="region" aria-label="Map of the route of order 1042, from FEUP to Avenida dos Aliados">
-                                <noscript>Turn on JavaScript to see the map.</noscript>
-                            </div>
-                        </section>
-
-                        <!-- Active order -->
-                        <section class="card">
-                            <h2 class="card-title">Order #1042</h2>
-                            <dl class="kv" data-route-info>
-                                <dt>Origin</dt><dd>41.1780, −8.5980 (FEUP)</dd>
-                                <dt>Destination</dt><dd>41.1496, −8.6110 (Av. dos Aliados)</dd>
-                                <dt>Products</dt><dd>2 items • 4.5 kg • 0.030 m³</dd>
-                                <dt>Client</dt><dd>Ana Ferreira</dd>
-                                <dt>Distance</dt><dd><span data-field="distance">–</span> <span data-field="distance-note">km</span></dd>
-                            </dl>
-
-                            <!-- load vs. capacity of the active vehicle physical load constraints -->
-                            <div class="capacity" data-capacity data-weight="4.5" data-volume="0.03">
-                                <div class="meter" aria-hidden="true"><span></span></div>
-                                <span data-capacity-text>Checking vehicle capacity…</span>
-                            </div>
-
-                            <!-- Sequential status: Initiated -> In Progress -> Completed / Cancelled -->
-                            <p class="mt-14 label">Order status</p>
-                            <div class="status-flow" data-status-flow data-order="1042" data-weight="4.5" data-volume="0.03">
-                                <span class="badge badge-blue" data-step="initiated"><span class="dot"></span>Initiated</span> →
-                                <span class="badge badge-gray" data-step="progress">In Progress</span> →
-                                <span class="badge badge-gray" data-step="final">Completed / Cancelled</span>
-                            </div>
-                            <div class="mt-0 form-actions">
-                                <button type="button" class="btn btn-primary" data-status-action="start">Start delivery</button>
-                                <button type="button" class="btn btn-primary" data-status-action="complete" disabled>Complete delivery</button>
-                                <button type="button" class="btn btn-danger" data-status-action="cancel">Cancel</button>
-                            </div>
-                            <p class="mt-14 note note-amber" data-status-note>Order accepted. Press <strong>Start delivery</strong> when you collect the products.</p>
-                        </section>
-                    </div>
-                    <!-- Location requests from the client -->
-                    <form class="card" id="location-form" action="courier-active-order.html" method="post" data-keep-values>
-                      <div class="card-head">
-                        <h2 class="card-title">Location requests <span class="badge badge-amber" data-location-badge>1 pending</span></h2>
-                      </div>
-                      <p class="card-sub">Clients can ask where their order is. Reply with your most recent location — it is shown on the client's map.</p>
-
-                      <div class="location-request" data-location-request>
-                        <span class="loc-icon" aria-hidden="true">⌖</span>
-                        <div>
-                          <strong>Ana Ferreira asked for your current location</strong>
-                          <small>Order 1042 • Requested today at 11:05</small>
-                        </div>
-                      </div>
-
-                      <div class="loc-grid">
-                        <div class="field">
-                          <label for="loc-lat">Latitude *</label>
-                          <input class="input" type="text" inputmode="decimal" id="loc-lat" name="courier_lat" data-number data-min="-90" data-max="90" placeholder="-90 to 90" required>
-                          
-                        </div>
-                        <div class="field">
-                          <label for="loc-lng">Longitude *</label>
-                          <input class="input" type="text" inputmode="decimal" id="loc-lng" name="courier_long" data-number data-min="-180" data-max="180" placeholder="-180 to 180" required>
-                        </div>
-                        <div class="m-0 form-actions">
-                          <button type="button" class="btn btn-outline" id="use-location">Use my location</button>
-                          <button type="submit" class="btn btn-primary">Send location</button>
-                        </div>
-                      </div>
-                      <p class="text-sm mt-12 text-muted">Latitude must be between −90 and 90 and longitude between −180 and 180. Empty or non-numeric values block the submission.</p>
-                      <p class="text-sm mt-6 fw-500" data-last-location>Last location sent: today at 10:58 • 41.1630, −8.6045</p>
-                    </form>
-
-                    <!-- Proof of delivery (e-POD): signature or photo -->
-                    <form class="card" id="epod" action="courier-active-order.html#completed" method="post" data-success="Proof of delivery submitted.">
-                        <h2 class="card-title">Proof of delivery (e-POD)-required to complete order</h2>
-                        <div class="epod-grid">
-
-                            <!-- Option 1: signature drawn on a <canvas> -->
-                            <div>
-                                <p class="label">Digital signature (Canvas)</p>
-                                <div class="signature-wrap">
-                                    <canvas class="signature-pad" id="signature" role="img" aria-label="Signature area: draw with the mouse or a finger"></canvas>
-                                    <span class="signature-placeholder" aria-hidden="true">Sign here with your mouse or finger</span>
-                                </div>
-                                <button type="button" class="mt-10 btn btn-outline" id="clear-signature">Clear signature</button>
-                            </div>
-
-                            <span class="or">or</span>
-
-                            <!-- Option 2: delivery photo -->
-                            <div>
-                                <p class="label">Delivery photo</p>
-                                <label class="dropzone photo-drop" for="epod-photo">
-                                    <input type="file" id="epod-photo" name="photo" accept="image/*">
-                                    <span class="dz-text">Drag or click to upload a photo</span>
-                                </label>
-                                <label class="mt-10 btn btn-outline" for="epod-photo">Choose file</label>
-                            </div>
-                        </div>
-                        <div class="form-actions">
-                            <button type="submit" class="btn btn-orange">Submit proof and complete delivery</button>
-                        </div>
-                    </form>
-                    
-                    <!-- orders available one or more routes -->
-                    <form class="card" id="available" action="courier-active-order.html" method="post" data-success="Done.">
-                        <h2 class="card-title">Available orders</h2>
-                        <p class="card-sub">Single active task rule: accept 1 order, or select several to consolidate them into one route. The total load must fit your active vehicle.</p>
-                        <div class="table-wrap">
-                            <table class="table">
-                                <thead>
-                                    <tr><th></th><th>No.</th><th>Origin → Destination</th><th>Products</th><th>Weight / Volume</th></tr>
-                                </thead>
-                                <tbody id="available-body">
-                                    <tr data-weight="6.0" data-volume="0.05" data-items="3" data-client="Rui Teixeira" data-origin="41.1772,-8.5957" data-dest="41.1468,-8.6108" data-from="Rua Dr. Roberto Frias" data-to="Av. dos Aliados">
-                                        <td><input class="accent-blue" type="checkbox" name="orders" value="1043" aria-label="Select order 1043"></td>
-                                        <td>#1043</td><td>Rua Dr. Roberto Frias → Av. dos Aliados</td><td>3 items</td><td>6.0 kg • 0.050 m³</td>
-                                    </tr>
-                                    <tr data-weight="1.2" data-volume="0.01" data-items="1" data-client="Ana Ferreira" data-origin="41.1780,-8.5980" data-dest="41.1527,-8.6370" data-from="FEUP" data-to="Campo Alegre">
-                                        <td><input class="accent-blue" type="checkbox" name="orders" value="1044" aria-label="Select order 1044"></td>
-                                        <td>#1044</td><td>FEUP → Campo Alegre</td><td>1 item</td><td>1.2 kg • 0.010 m³</td>
-                                    </tr>
-                                    <tr data-weight="12.5" data-volume="0.1" data-items="2" data-client="Sofia Pinto" data-origin="41.1579,-8.6291" data-dest="41.1370,-8.6130" data-from="Boavista" data-to="Gaia, Cais">
-                                        <td><input class="accent-blue" type="checkbox" name="orders" value="1045" aria-label="Select order 1045"></td>
-                                        <td>#1045</td><td>Boavista → Gaia (Cais)</td><td>2 items</td><td>12.5 kg • 0.100 m³</td>
-                                    </tr>
-                                    <tr data-weight="420" data-volume="2.4" data-items="1" data-client="Móveis Lima, Lda." data-origin="41.2357,-8.6199" data-dest="41.1844,-8.6963" data-from="Maia, Zona Industrial" data-to="Matosinhos">
-                                        <td><input class="accent-blue" type="checkbox" name="orders" value="1046" aria-label="Select order 1046"></td>
-                                        <td>#1046</td><td>Maia, Zona Industrial → Matosinhos</td><td>1 item (furniture)</td><td>420 kg • 2.400 m³</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="form-actions">
-                            <button type="submit" name="action" value="accept" class="btn btn-primary">Accept order</button>
-                            <button type="submit" name="action" value="consolidate" class="btn btn-outline">Consolidate selected into a route</button>
-                        </div>
-                    </form>
-
-                    <!--View completed orders-->
-                    <section class="card" id="completed">
-                        <h2 class="card-title">Completed orders</h2>
-                        <div class="table-wrap">
-                            <table class="table">
-                                <thead>
-                                    <tr><th>No.</th><th>Date</th><th>Destination</th><th>Vehicle</th><th>e-POD</th><th>Status</th></tr>
-                                </thead>
-                                <tbody id="completed-body">
-                                    <tr><td>#1038</td><td>02/10/2026</td><td>Av. dos Aliados, Porto</td><td>Van • AA-12-BC</td><td>Signature</td><td><span class="badge badge-green">Completed</span></td></tr>
-                                    <tr><td>#1033</td><td>18/09/2026</td><td>Matosinhos Sul</td><td>Moto • 45-ZZ-11</td><td>—</td><td><span class="badge badge-red">Cancelled</span></td></tr>
-                                    <tr><td>#1024</td><td>05/09/2026</td><td>Vila Nova de Gaia</td><td>Van • AA-12-BC</td><td>Signature</td><td><span class="badge badge-green">Completed</span></td></tr>
-                                    <tr><td>#1003</td><td>06/08/2026</td><td>Foz do Douro, Porto</td><td>Van • AA-12-BC</td><td>Signature</td><td><span class="badge badge-green">Completed</span></td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                    
-                    
-
-                </main>
-            </div>
+    <div class="main">
+      <!Top bar>
+      <header class="topbar">
+        <h1>Active order</h1>
+        <div class="user-box">
+          <span class="avatar"></span>
+          <span class="who"><strong>João Silva</strong><small>Courier</small></span>
         </div>
-        <!-- Pop-up "Cancel delivery": asks the reason of the failed attempt (UML: Delivery Attempt.reason).
-             Attempt 1: amber note (back to the list) — attempt 2: red note (last attempt) -->
-        <dialog class="modal" id="cancel-delivery" aria-labelledby="cancel-delivery-title">
-            <div class="modal-head">
-                <span class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
-                <div>
-                    <h2 id="cancel-delivery-title">Cancel delivery</h2>
-                    <p data-cancel-sub></p>
-                </div>
-                <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
-            </div>
-            <form id="cancel-delivery-form" method="post" data-no-alert>
-                <div class="field">
-                    <label for="cancel-reason">Why did the delivery fail? *</label>
-                    <select class="select bg-white" id="cancel-reason" name="reason" required>
-                        <option value="">Select a reason</option>
-                        <option>Client not home</option>
-                        <option>Wrong address</option>
-                        <option>Refused by client</option>
-                    </select>
-                </div>
-                <p class="note note-amber mt-16" data-cancel-note></p>
-                <div class="form-actions modal-actions">
-                    <button type="submit" class="btn btn-danger">Confirm</button>
-                    <button type="button" class="btn btn-outline" data-close>Back</button>
-                </div>
-            </form>
-        </dialog>
+      </header>
 
-        <!-- Scripts at the end of <body>, so the HTML is loaded first -->
-        <script src="js/leaflet/leaflet.js"></script>
-        <script src="js/map.js"></script>
-        <script src="js/data.js"></script>
-        <script src="js/validation.js"></script>
-        <script src="js/app.js"></script>
-    </body>        
+      <main class="content">
+        <!-- messages of the page (route started, delivery done, ...) -->
+        <div id="page-message" aria-live="polite" style="display: none"></div>
+
+        <!No route: shown by js/active-order.js when api/routes.php answers null>
+        <section class="card" id="no-route" style="display: none">
+          <div style="text-align: center; padding: 30px 0">
+            <h2 class="card-title">No active order</h2>
+            <p class="card-sub" style="margin: 6px 0 18px">You don't have an order in progress. Accept an order in Available orders to start a delivery.</p>
+            <a class="btn btn-primary" href="courier-available-orders.html">Go to Available orders</a>
+          </div>
+        </section>
+
+        <!The route: filled by js/active-order.js from api/routes.php>
+        <div id="route-view" style="display: grid; gap: 20px">
+          <div class="grid-main-side">
+
+            <!Map (Leaflet + OpenStreetMap, js/map.js): pickups, then the drop-offs in stop order>
+            <section class="card">
+              <h2 class="card-title">Route on map</h2>
+              <div class="map leaflet-map" id="route-map"
+                   data-origin="41.1780,-8.5980" data-dest="41.1496,-8.6110"
+                   data-origin-label="FEUP" data-dest-label="Destination"
+                   role="region" aria-label="Map of the route">
+                <noscript>Turn on JavaScript to see the map.</noscript>
+              </div>
+            </section>
+
+            <!The stop being delivered now >
+            <section class="card" id="current-stop">
+              <div class="card-head">
+                <h2 class="card-title" data-stop="title">Loading your route…</h2>
+                <span class="badge badge-gray" data-stop="counter"></span>
+              </div>
+              <dl class="kv" data-route-info>
+                <dt>Origin</dt><dd data-stop="origin">–</dd>
+                <dt>Destination</dt><dd data-stop="destination">–</dd>
+                <dt>Products</dt><dd data-stop="products">–</dd>
+                <dt>Client</dt><dd data-stop="client">–</dd>
+                <dt>Vehicle</dt><dd data-stop="vehicle">–</dd>
+                <dt>Route</dt><dd><span data-field="distance">–</span> <span data-field="distance-note">km</span></dd>
+              </dl>
+
+              <p class="mt-14 label">Order status</p>
+              <div class="status-flow" data-stop="flow"></div>
+
+              <div class="form-actions mt-0">
+                <button type="button" class="btn btn-primary btn-block" data-action="start" style="display: none">Start delivery</button>
+                <button type="button" class="btn btn-primary" data-action="deliver" style="display: none">Complete delivery</button>
+                <button type="button" class="btn btn-danger" data-action="cancel" style="display: none">Cancel</button>
+              </div>
+              <p class="mt-14 note note-amber" data-stop="note"></p>
+            </section>
+          </div>
+
+          <! WP4 re-weighting of the stop being delivered (js/reweigh.js, Adriany) >
+          <div id="reweigh-slot"></div>
+
+          <! All the stops of the route >
+          <section class="card">
+            <h2 class="card-title">Stops of this route</h2>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr><th>Stop</th><th>No.</th><th>Destination</th><th>Client</th><th>Weight / Volume</th><th>Status</th></tr>
+                </thead>
+                <tbody id="stops-body">
+                  <tr><td colspan="6">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <! Pop-up: proof of delivery (e-POD), sent to api/deliveries.php >
+  <dialog class="modal" id="epod-dialog" aria-labelledby="epod-title">
+    <form id="epod-form" method="post" enctype="multipart/form-data" data-keep-values>
+      <div class="modal-head">
+        <span class="modal-icon" aria-hidden="true">✓</span>
+        <div>
+          <h2 id="epod-title">Proof of delivery</h2>
+          <p data-epod-sub></p>
+        </div>
+        <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+      </div>
+
+      <div class="epod-grid">
+        <!-- Option 1: signature drawn on a canvas -->
+        <div>
+          <p class="label">Digital signature</p>
+          <div class="signature-wrap">
+            <canvas class="signature-pad" id="signature" role="img" aria-label="Signature area: draw with the mouse or a finger"></canvas>
+            <span class="signature-placeholder" aria-hidden="true">Sign here with your mouse or finger</span>
+          </div>
+          <button type="button" class="mt-10 btn btn-outline btn-sm" id="clear-signature">Clear signature</button>
+        </div>
+
+        <span class="or">or</span>
+
+        <!-- Option 2: delivery photo -->
+        <div>
+          <p class="label">Delivery photo</p>
+          <label class="dropzone photo-drop" for="epod-photo">
+            <input type="file" id="epod-photo" name="photo_file" accept=".jpg,.jpeg,.png,.webp">
+            <span class="dz-text" data-photo-name>Click to upload a photo (JPG, PNG or WEBP)</span>
+          </label>
+        </div>
+      </div>
+      <p class="mt-14 note note-blue" data-gps>Date, time and GPS coordinates are saved automatically. The client sees the e-POD in the order history.</p>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-orange">Submit and complete delivery</button>
+        <button type="button" class="btn btn-outline" data-close>Back</button>
+      </div>
+    </form>
+  </dialog>
+
+  <! Pop-up: failed delivery attempt, sent to api/delivery-attempts.php >
+  <dialog class="modal" id="cancel-dialog" aria-labelledby="cancel-title">
+    <form id="cancel-form" method="post" data-keep-values>
+      <div class="modal-head">
+        <span class="modal-icon" aria-hidden="true">!</span>
+        <div>
+          <h2 id="cancel-title">Cancel delivery</h2>
+          <p data-cancel-sub></p>
+        </div>
+        <button type="button" class="modal-close" data-close aria-label="Close">✕</button>
+      </div>
+
+      <div class="field">
+        <label for="cancel-reason">Why did the delivery fail? *</label>
+        <select class="select" id="cancel-reason" name="reason" required>
+          <option value="">Select a reason</option>
+          <option value="client_not_home">Client not at home</option>
+          <option value="wrong_address">Wrong address</option>
+          <option value="refused_by_client">Refused by the client</option>
+        </select>
+      </div>
+      <p class="mt-14 note" data-cancel-note></p>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-danger">Confirm</button>
+        <button type="button" class="btn btn-outline" data-close>Back</button>
+      </div>
+    </form>
+  </dialog>
+
+  <! WP3 dispatch proposals (js/dispatch.js, Raul) >
+  <div id="dispatch-slot"></div>
+
+  <script src="js/leaflet/leaflet.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/validation.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/active-order.js"></script>
+  <script src="js/dispatch.js"></script>
+</body>
 </html>

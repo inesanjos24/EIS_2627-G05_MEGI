@@ -241,6 +241,8 @@ class RouteService
             'price_total' => (float) $o['price_total'],
             'paid_at'     => $o['paid_at'],
             'items'       => (int) $o['items'],             // number of products (sum of the quantities)
+            'client'      => $o['client_name'],
+            'attempts'    => (int) $o['attempts'],          // failed delivery attempts so far (0, 1)
         ];
     }
 
