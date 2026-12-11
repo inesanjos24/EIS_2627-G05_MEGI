@@ -1,7 +1,9 @@
-/* css/client.css — client area (js/client.js); the shared rules stay in style.css */
-
-/* e-POD images in the order details (signature and/or photo) */
+/* e-POD images in the order details */
 .epod-images { display: flex; gap: 8px; flex-wrap: wrap; }
 .epod-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; background: #fff; }
 .epod-box.expanded .epod-images { width: 100%; }
 .epod-box.expanded .epod-images .epod-thumb { flex: 1; min-width: 200px; }
+
+/* Track order: the message goes under the search box */
+.track-search { flex-wrap: wrap; }
+.track-search .form-alert { order: 3; flex-basis: 100%; margin: 0; }
