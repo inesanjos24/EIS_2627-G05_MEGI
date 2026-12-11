@@ -2,46 +2,61 @@
 
 Group project for **Enterprise Information Systems** (FEUP, 2026/2027), Group 05, M.EGI.
 
-Relay is a web system to manage parcel deliveries: clients create orders, couriers deliver them with their vehicles, staff validate couriers and vehicles, and the admin manages staff and sees the main numbers of the business.
+Relay is a web system to manage parcel deliveries: clients register products and create orders, couriers deliver them with their vehicles, staff validate couriers and vehicles, and the admin manages staff, prices and the main numbers of the business.
 
-This is **Sprint 1**: only the frontend (HTML, CSS and JavaScript). There is no database yet, so the data shown comes from `js/data.js` and goes back to the original values when the page is reloaded. The backend is left for Sprint 2.
+This is **Sprint 2**: the frontend of Sprint 1 now works with a **PHP backend and a MySQL (MariaDB) database**, in three layers:
 
-## How to run
+- **Presentation** – the pages (`public_html/*.html`, `css/`, `js/`). The JavaScript calls the API with `fetch` (`js/api.js`).
+- **Business logic (BLL)** – the REST endpoints (`public_html/api/*.php`) and the rules of the system (`app/services/`).
+- **Data access (DAL)** – the only place with SQL (`app/dal/`, `app/core/Database.php`), always with PDO prepared statements.
 
-1. Clone the repository in NetBeans (Team → Git → Clone).
-2. Open the `ReLay` project.
-3. Press Run (the green button). It opens `index.html` at `http://localhost:8383/ReLay/`.
-4. On the login page, use the **Demo access** links to open each user area.
+## How to run (XAMPP)
 
-The maps and fonts need internet.
+1. Install **XAMPP** (Apache + MariaDB, PHP 8) and start **Apache** and **MySQL**.
+2. Clone the repository (NetBeans: Team → Git → Clone, or GitHub Desktop).
+3. Make `http://localhost/ReLay/` open the `ReLay/public_html` folder: in `C:\xampp\apache\conf\extra\httpd-xampp.conf` add an `Alias /ReLay` to that folder (with `AllowOverride All` and `Require all granted`) and restart Apache.
+4. Copy `public_html/app/config/config.example.php` to `config.php` (same folder) and fill in the database and the MockGateway keys. `config.php` is not in Git.
+5. In **phpMyAdmin**, import in this order (select the `relay` database before each seed):
+   `database/01_schema.sql`, then `seed/01_users.sql`, `seed/02_courier.sql`, `seed/03_client.sql`, `seed/04_admin.sql` and `seed/05_courier_routes.sql`.
+   The seeds can be imported again to go back to the demo data.
+6. Open `http://localhost/ReLay/`. To check the setup, open `http://localhost/ReLay/api/health.php`.
 
-## Pages
+The maps (OpenStreetMap), the road routes (OSRM) and the payments (MockGateway) need internet.
 
-| Area | Pages | Who |
-|---|---|---|
-| Public | index, login, register, team, track-order | Raul, Bea (track-order) |
-| Client | client-profile, client-orders, client-products, client-edit-profile | Bea |
-| Courier | courier-active-order, courier-vehicles, courier-profile | Inês |
-| Staff | staff-approvals, staff-profile | Raul |
-| Admin | admin-panel, admin-dashboard, admin-profile | Adriany |
+## Test accounts
+
+All accounts use the password **Relay2026** (stored only as a bcrypt hash). The login page has a shortcut for each one.
+
+- Client: ana.ferreira@mail.pt
+- Courier: joao.silva@mail.pt
+- Staff: marta.costa@relay.pt
+- Admin: rui.almeida@relay.pt
+
+## Who did what
+
+- **Raul** – public pages, login and register, staff pages, WP3 dispatch, alerts and profiles (`api/auth.php`, `api/approvals.php`, `api/dispatch.php`, `api/alerts.php`, `api/profile.php`)
+- **Beatriz** – client pages, track order and WP1 payments (`api/orders.php`, `api/products.php`, `api/payments.php`, `api/tracking.php`)
+- **Inês** – courier pages, WP2 route pooling, deliveries and e-POD (`api/vehicles.php`, `api/available-orders.php`, `api/routes.php`, `api/deliveries.php`, `api/delivery-attempts.php`) and the common base (`js/api.js`, `app/core/`)
+- **Adriany** – admin pages and WP4 re-weighting (`api/staff-validation.php`, `api/admin-stats.php`, `api/settings.php`, `api/csv.php`, `api/reweigh.php`)
 
 ## Main features
 
-- Order and product forms with GPS coordinates and a Leaflet/OpenStreetMap map with the route
-- Order tracking by order number, with the timeline and the courier's last shared location
-- Courier order flow: Initiated → In Progress → Completed / Cancelled, with proof of delivery (signature or photo)
-- One active order at a time, or several orders combined into one route (it checks if the load fits the vehicle)
-- Vehicles can only be used after staff approval and while the insurance and inspection are valid
-- Alerts when a document is expired or expires in the next 3 days (as answered in the project forum)
-- Form validation in JavaScript (empty fields, numbers, coordinates, email, NIF, dates…)
+- **WP1** – Order payment with MockGateway; an order only reaches the couriers after it is paid.
+- **WP2** – Route pooling: the courier accepts one order or consolidates several into one route. The total weight and volume must fit the vehicle type (checked again on the server, in one transaction). Stops in delivery order and a multi-stop map (OSRM).
+- **WP3** – Automatic dispatch: the nearest available courier gets a proposal with a time limit; his last e-POD is his location.
+- **WP4** – Re-weighting: a heavier parcel puts the order on hold (Return to Origin) until the client pays the difference.
+- Proof of delivery (e-POD) with a canvas signature or a photo, GPS and date; at most 2 failed attempts per order.
+- Vehicles and courier documents validated by staff, with alerts for expired or expiring certificates (3 days).
+- Admin dashboard with KPIs, prices and CSV import/export.
+- Validation in JavaScript and again in PHP (HTTP 422 with the wrong fields).
 
 ## Folders
 
-- `css/` – the stylesheet
-- `js/` – `data.js` (test data), `validation.js` (forms), `map.js` (maps), `app.js` (courier, staff and shared code), `client.js`, `admin.js`, `track.js`
-- `js/leaflet/` – the Leaflet library
-- `img/` – images
-- `docs/` – sample certificate used in the vehicle pages
+- `database/` – `01_schema.sql` (tables) and `seed/` (demo data)
+- `public_html/api/` – REST endpoints (JSON answers: `data` or `error` with `fields`)
+- `public_html/app/` – `core/`, `services/` (BLL), `dal/` (DAL), `models/` and `config/`; closed to the browser by `.htaccess`
+- `public_html/js/` – one script per area (`api.js`, `validation.js`, `map.js`, `vehicles.js`, `available-orders.js`, `active-order.js`, …)
+- `public_html/uploads/` – files sent by the users (not in Git)
 
 ## Conceptual model
 

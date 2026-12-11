@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Courier area: account status and personal information.">
+  <meta name="description" content="Courier area: profile, documents and recent deliveries.">
   <meta name="author" content="Group 05-Enterprise Information Systems 2026/2027, FEUP">
   <title>My profile - Relay</title>
   <link rel="icon" href="data:,">
@@ -16,7 +16,7 @@
 <body>
   <div class="app">
 
-    <!--Sidebar-->
+    <!-~ Sidebar -->
     <aside class="sidebar">
       <a href="index.html" class="logo">
         <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span>
@@ -25,7 +25,7 @@
       <nav class="side-nav">
         <a href="courier-available-orders.html">Available orders</a>
         <a href="courier-active-order.html">Active order</a>
-        <a href="courier-active-order.html#completed">Completed orders</a>
+        <a href="courier-completed-orders.html">Completed orders</a>
         <a href="courier-vehicles.html">My vehicles</a>
         <a href="courier-profile.html" class="active">Profile</a>
       </nav>
@@ -37,110 +37,92 @@
       <header class="topbar">
         <h1>My profile</h1>
         <div class="user-box">
-          <span class="alerts-pill" data-alerts-for="João Silva">alerts</span>
-          <span class="avatar"></span>
-          <span class="who"><strong>João Silva</strong><small>Courier</small></span>
+          <span class="avatar" data-me-avatar></span>
+          <span class="who"><strong data-me-name>…</strong><small>Courier</small></span>
         </div>
       </header>
 
+      <!-- everything below is filled by js/courier-profile.js (api/profile.php, routes, vehicles, deliveries) -->
       <main class="content">
-        <!-- Document alerts also appear here, so the courier sees them on every page -->
-        <div class="page-alerts" data-render="courier-alerts" data-courier="João Silva" aria-live="polite"></div>
-
-        <!-- Profile header -->
         <section class="card profile-head">
-          <span class="avatar lg"></span>
+          <span class="avatar lg" data-me-avatar></span>
           <div>
-            <h2>João Silva <span class="badge badge-blue">Courier</span></h2>
-            <p>@joao.silva &nbsp;•&nbsp; Member since 12/09/2026</p>
+            <h2><span data-me-name>…</span> <span class="badge badge-blue">Courier</span></h2>
+            <p><span data-me-username></span> &nbsp;•&nbsp; Member since <span data-me-since>…</span> &nbsp;•&nbsp; <span data-me-status></span></p>
           </div>
           <div class="actions">
-            <label class="btn btn-outline">Change photo <input type="file" accept="image/*" hidden></label>
+            <a href="courier-edit-profile.html" class="btn btn-outline">Edit profile</a>
+            <a href="courier-available-orders.html" class="btn btn-orange">Available orders</a>
           </div>
         </section>
 
-        <!-- Account -->
-        <section class="grid-3">
-          <article class="card kpi">
-            <small>Account status</small>
-            <p class="mt-6"><span class="badge badge-green">✓ Validated by Staff</span></p>
+        <section class="grid-4">
+          <article class="card kpi highlight">
+            <small>Active order</small>
+            <p class="value" data-kpi="active">–</p>
+            <p class="sub" data-kpi="active-sub"></p>
           </article>
           <article class="card kpi">
-            <small>Registered vehicles</small>
-            <p class="value">3</p>
+            <small>Completed</small>
+            <p class="value" data-kpi="completed">–</p>
+            <p class="sub" data-kpi="completed-sub"></p>
           </article>
           <article class="card kpi">
-            <small>Completed deliveries</small>
-            <p class="value">128</p>
+            <small>Approved vehicles</small>
+            <p class="value" data-kpi="vehicles">–</p>
+            <p class="sub" data-kpi="vehicles-sub"></p>
+          </article>
+          <article class="card kpi">
+            <small>Success rate</small>
+            <p class="value" data-kpi="rate">–</p>
+            <p class="sub" data-kpi="rate-sub"></p>
           </article>
         </section>
 
-        <!-- Edit personal information -->
-        <form id="profile-form" action="courier-profile.html" method="post" class="flush content" data-success="Profile updated." data-keep-values>
-          <section class="card">
-            <h2 class="card-title">Personal information</h2>
-            <div class="form-grid">
-              <div class="field">
-                <label for="name">Full name *</label>
-                <input class="input" id="name" name="name" value="João Silva" required>
-              </div>
-              <div class="field">
-                <label for="username">Username *</label>
-                <input class="input" id="username" name="username" value="joao.silva" required>
-              </div>
-              <div class="field">
-                <label for="email">Email *</label>
-                <input class="input" type="email" id="email" name="email" value="joao.silva@email.pt" required>
-              </div>
-              <div class="field">
-                <label for="phone">Phone *</label>
-                <input class="input" type="tel" id="phone" name="phone" data-phone value="+351 912 345 678" required>
-              </div>
-              <div class="field">
-                <label for="nif">NIF *</label>
-                <input class="input" type="text" id="nif" name="nif" value="245 678 901" data-digits="9" required>
-              </div>
-              <div class="field">
-                <label for="role">Role</label>
-                <div class="input-wrap">
-                  <input class="input" id="role" value="Courier" readonly>
-                  <span class="suffix">Read-only</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Changing the password -->
-          <section class="card">
-            <h2 class="card-title">Change password</h2>
-            <div class="form-grid cols-3">
-              <div class="field">
-                <label for="pw-current">Current password</label>
-                <input class="input" type="password" id="pw-current" name="current_password" autocomplete="current-password">
-              </div>
-              <div class="field">
-                <label for="pw-new">New password</label>
-                <input class="input" type="password" id="pw-new" name="new_password" minlength="8" autocomplete="new-password">
-              </div>
-              <div class="field">
-                <label for="pw-confirm">Confirm new password</label>
-                <input class="input" type="password" id="pw-confirm" name="confirm_password" data-match="pw-new" autocomplete="new-password">
-              </div>
-            </div>
-            <p class="text-sm mt-12 text-muted">Minimum 8 characters, with at least one number. Leave blank to keep the current password.</p>
-          </section>
-
-          <div class="m-0 form-actions">
-            <button type="submit" class="btn btn-primary">Save changes</button>
-            <a href="courier-active-order.html" class="btn btn-ghost">Cancel</a>
+        <!-- Identity document and driving licence (validated by Staff) -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">My documents</h2>
+            <a href="courier-edit-profile.html#documents" class="link">Update documents</a>
           </div>
-        </form>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Type</th><th>Expiry date</th><th>Number</th><th>Uploaded on</th><th>File</th><th>Status</th></tr>
+              </thead>
+              <tbody id="documents-body">
+                <tr><td colspan="6">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- The last deliveries (the full list is in Completed orders) -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Recent deliveries</h2>
+            <a href="courier-completed-orders.html" class="link">View completed orders</a>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>No.</th><th>Date</th><th>Destination</th><th>Client</th><th>e-POD</th><th>Status</th><th>Details</th></tr>
+              </thead>
+              <tbody id="recent-body">
+                <tr><td colspan="7">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
   </div>
 
-  <script src="js/data.js"></script>
-  <script src="js/validation.js"></script>
-  <script src="js/app.js"></script>
+  <!-- WP3 dispatch proposals -->
+  <div id="dispatch-slot"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/courier-profile.js"></script>
+  <script src="js/dispatch.js"></script>
 </body>
 </html>
