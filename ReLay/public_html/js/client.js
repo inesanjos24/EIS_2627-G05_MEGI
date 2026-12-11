@@ -366,7 +366,15 @@
 
     // "Continue to payment": the order is saved Pending (not paid) and the
     // "Confirm and pay" pop-up opens (js/payment.js)
+    // one save at a time: a second click while saving would create the same order twice
+    var savingOrder = false;
+    var orderSubmit = $('[type="submit"]', orderForm);
+
     orderForm.addEventListener("relay:valid", function (e) {
+      if (savingOrder) {
+        e.detail.message = "Saving the order…";
+        return;
+      }
       var fieldText = function (name) {
         var el = $('[data-field="' + name + '"]');
         return el ? el.textContent : "Selected point";
@@ -379,6 +387,8 @@
       };
 
       e.detail.message = "Saving the order…";
+      savingOrder = true;
+      orderSubmit.disabled = true;
       API.post("api/orders.php", body).then(function (res) {
         var id = res.data.id;
         return loadOrders().then(function () {
@@ -390,6 +400,9 @@
         });
       }).catch(function (err) {
         finishForm("error", "<strong>The order was not saved.</strong> <span>" + esc(err.message) + "</span>");
+      }).then(function () {
+        savingOrder = false;
+        orderSubmit.disabled = false;
       });
     });
 
