@@ -12,6 +12,13 @@
   // the client's orders and products, filled by the API; js/payment.js reads the same lists
   var D = window.RelayData = { clientOrders: [], clientProducts: [] };
 
+  // The client pages are only for clients: any other account goes back to its own area
+  API.get("api/auth.php").then(function (res) {
+    var me = res && res.data;
+    if (!me) { window.location.replace("login.html"); }
+    else if (me.role !== "client") { window.location.replace(me.home); }
+  }).catch(function () { /* api.js already sends a 401 to the login page */ });
+
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
