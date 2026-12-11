@@ -32,8 +32,9 @@ class RouteDAO
         o.dest_name, o.dest_lat, o.dest_lng,
         o.distance_km, COALESCE(o.actual_weight_kg, o.declared_weight_kg) AS weight_kg,
         o.volume_m3, o.price_total, o.paid_at,
-        (SELECT COALESCE(SUM(op.quantity), 0) FROM order_products op WHERE op.order_id = o.id) AS items";
-
+        (SELECT COALESCE(SUM(op.quantity), 0) FROM order_products op WHERE op.order_id = o.id) AS items,
+        (SELECT u.name FROM users u WHERE u.id = o.client_id) AS client_name,
+        (SELECT COUNT(*) FROM delivery_attempts a WHERE a.order_id = o.id) AS attempts";
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::getConnection();
