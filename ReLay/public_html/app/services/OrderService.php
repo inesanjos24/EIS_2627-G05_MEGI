@@ -212,7 +212,9 @@ class OrderService
         $url = self::OSRM_URL . sprintf('%F,%F;%F,%F', $a['lng'], $a['lat'], $b['lng'], $b['lat']) . '?overview=false';
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
-            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8]);
+            // the public OSRM server answers 403 to requests without a User-Agent
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8,
+                                    CURLOPT_USERAGENT => 'Relay-EIS-FEUP']);
             $raw = curl_exec($ch);
             curl_close($ch);
             $data = is_string($raw) ? json_decode($raw, true) : null;
