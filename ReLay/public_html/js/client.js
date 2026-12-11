@@ -104,7 +104,7 @@
       in_progress: ["done", "done", "current", ""],
       rto_hold:    ["done", "done", "cancelled", ""],
       completed:   ["done", "done", "done", "done"],
-      cancelled:   ["done", "done", "current", "cancelled"],
+      cancelled:   ["failed", "failed", "failed", "cancelled"],
       returned:    ["done", "done", "done", "cancelled"]
     }[o.status];
     var last = o.status === "cancelled" ? "Cancelled" : o.status === "returned" ? "Returned" : "Completed";
@@ -403,8 +403,24 @@
       });
     });
 
-    // Cancel (reset) brings back the coordinates and the products of the mock-up
-    orderForm.addEventListener("reset", function () { setTimeout(resetLines, 0); });
+    // Cancel (reset) empties the form: coordinates, products and estimated price
+    var coordInputs = ["#o-lat", "#o-lng", "#d-lat", "#d-lng"].map(function (id) { return $(id); });
+    var routeInfo = $("[data-route-info]");
+    orderForm.addEventListener("reset", function () {
+      // the reset event comes before the browser restores the default values, so empty them first
+      coordInputs.forEach(function (input) { input.defaultValue = ""; });
+      setTimeout(function () {
+        orderLines = [];
+        renderLines();
+        if (routeInfo) {
+          [["origin-name", "–"], ["dest-name", "–"], ["origin-coords", ""], ["dest-coords", ""],
+           ["distance", "–"], ["distance-note", "km"]].forEach(function (f) {
+            var node = $('[data-field="' + f[0] + '"]', routeInfo);
+            if (node) { node.textContent = f[1]; }
+          });
+        }
+      }, 0);
+    });
     document.addEventListener("relay:products-loaded", resetLines);
 
     resetLines();

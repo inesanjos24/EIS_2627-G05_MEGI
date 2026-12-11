@@ -7,3 +7,6 @@
 /* Track order: the message goes under the search box */
 .track-search { flex-wrap: wrap; }
 .track-search .form-alert { order: 3; flex-basis: 100%; margin: 0; }
+
+/* Cancelled order: the whole status bar is red, only the last step is written in red */
+.steps span.failed { border-top-color: var(--red); color: var(--navy); font-weight: 500; }

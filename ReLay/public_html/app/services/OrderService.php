@@ -196,7 +196,7 @@ class OrderService
 
     private static function attemptText(array $a): string
     {
-        $reasons = ['client_not_home' => 'recipient not available', 'wrong_address' => 'wrong address',
+        $reasons = ['client_not_home' => 'client not home', 'wrong_address' => 'wrong address',
                     'refused_by_client' => 'refused by the recipient'];
         $what = (int) $a['attempt_number'] === 1 ? 'order returned to the list' : 'order cancelled';
         return date('d/m · H:i', strtotime($a['attempted_at'])) . ' — ' . ($reasons[$a['reason']] ?? $a['reason']) . ', ' . $what;
