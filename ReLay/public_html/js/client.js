@@ -25,8 +25,15 @@
     return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
   }
 
+  // a deleted product is no longer in the list, but the orders from the database still carry its data
   function product(ref) {
-    return D.clientProducts.filter(function (p) { return p.ref === ref; })[0] || null;
+    var p = D.clientProducts.filter(function (x) { return x.ref === ref; })[0];
+    if (p) { return p; }
+    for (var i = 0; i < D.clientOrders.length; i++) {
+      var it = D.clientOrders[i].items.filter(function (x) { return x.ref === ref && x.description; })[0];
+      if (it) { return it; }
+    }
+    return null;
   }
 
   function findOrder(id) {
@@ -282,7 +289,9 @@
     }
 
     function resetLines() {
-      orderLines = START_LINES.map(function (l) { return { ref: l.ref, qty: l.qty }; });
+      // only products this client really has (a new client has none)
+      orderLines = START_LINES.filter(function (l) { return D.clientProducts.some(function (p) { return p.ref === l.ref; }); })
+        .map(function (l) { return { ref: l.ref, qty: l.qty }; });
       renderLines();
     }
 
@@ -401,6 +410,7 @@
 
     // Cancel (reset) brings back the coordinates and the products of the mock-up
     orderForm.addEventListener("reset", function () { setTimeout(resetLines, 0); });
+    document.addEventListener("relay:products-loaded", resetLines);
 
     resetLines();
   }
@@ -734,16 +744,26 @@
   renderProducts();
   fillSavedProducts();
 
-  // orders from the database; js/data.js only stays when the page is opened as a file
+  // products and orders from the database; js/data.js only stays when the page is opened as a file
   if (/^https?:$/.test(window.location.protocol)) {
-    fetch("api/orders.php", { credentials: "same-origin", headers: { "Accept": "application/json" } })
-      .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (json) {
-        if (!json || !Array.isArray(json.data)) { return; }
-        D.clientOrders.splice.apply(D.clientOrders, [0, D.clientOrders.length].concat(json.data));
-        document.dispatchEvent(new CustomEvent("relay:orders-changed"));
-      })
-      .catch(function () { /* no database: keep js/data.js */ });
+    var load = function (url) {
+      return fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (json) { return json && Array.isArray(json.data) ? json.data : null; })
+        .catch(function () { return null; });
+    };
+    var replace = function (list, rows) { list.splice.apply(list, [0, list.length].concat(rows)); };
+
+    Promise.all([load("api/products.php"), load("api/orders.php")]).then(function (data) {
+      if (data[0]) {
+        replace(D.clientProducts, data[0]);
+        renderProducts();
+        fillSavedProducts();
+        document.dispatchEvent(new CustomEvent("relay:products-loaded"));
+      }
+      if (data[1]) { replace(D.clientOrders, data[1]); }
+      if (data[0] || data[1]) { document.dispatchEvent(new CustomEvent("relay:orders-changed")); }
+    });
   }
 })();
 
