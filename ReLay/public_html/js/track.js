@@ -11,6 +11,9 @@
     return div.innerHTML;
   }
 
+  // The server keeps no name for a point picked on the map
+  function placeName(point) { return point.name || "Selected point"; }
+
   var homeForm = $(".track-form");
   if (homeForm) {
     homeForm.addEventListener("relay:valid", function (e) {
@@ -92,7 +95,7 @@
   }
 
   function timeline(o) {
-    var list = [{ time: o.created_at, title: "Order placed", text: o.origin.name + " · " + totals(o) }];
+    var list = [{ time: o.created_at, title: "Order placed", text: placeName(o.origin) + " · " + totals(o) }];
     if (o.status === "pending") {
       list.push({ time: "", title: o.paid === false ? "Waiting for payment" : "Waiting for a courier",
                   text: o.paid === false ? "The order is sent to the couriers once it is paid" : "A courier will accept your order soon" });
@@ -107,13 +110,13 @@
       list.push({ time: "Today, " + o.lastLocation.at, title: "Location shared by the courier", text: o.lastLocation.place });
     }
     if (o.status === "completed") {
-      list.push({ time: o.closed_at, title: "Delivered", text: o.dest.name + " · proof of delivery: " + (o.epod === "photo" ? "photo" : "signature") });
+      list.push({ time: o.closed_at, title: "Delivered", text: placeName(o.dest) + " · proof of delivery: " + (o.epod === "photo" ? "photo" : "signature") });
     }
     if (o.status === "rto_hold") {
       list.push({ time: o.updated, title: "On hold", text: "The weight measured by the courier differs from the declared weight" });
     }
     if (o.status === "returned") {
-      list.push({ time: o.closed_at, title: "Returned to the origin", text: o.origin.name });
+      list.push({ time: o.closed_at, title: "Returned to the origin", text: placeName(o.origin) });
     }
     if (o.status === "cancelled") {
       list.push({ time: o.closed_at, title: "Cancelled", text: "Recipient not available after " + (o.attempts ? o.attempts.length : 2) + " attempts" });
@@ -213,8 +216,8 @@
         dashArray: o.status === "completed" ? null : "2 9"
       }).addTo(layers);
     }
-    dot(origin, "Origin · " + o.origin.name);
-    dot(dest, "Destination · " + o.dest.name);
+    dot(origin, "Origin · " + esc(placeName(o.origin)));
+    dot(dest, "Destination · " + esc(placeName(o.dest)));
 
     setTimeout(function () {
       map.invalidateSize();
